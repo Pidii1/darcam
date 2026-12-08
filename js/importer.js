@@ -24,7 +24,8 @@ const Importer = (() => {
         } else {
             // web: same-server relay
             const m = url.match(/embed\/((?:playlist|album)\/[A-Za-z0-9]+)/);
-            try { r = await fetch('yt.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotify: m ? m[1] : '' }) }); }
+            const short = /^https:\/\/(spotify\.link|spoti\.fi)\//i.test(url);
+            try { r = await fetch('yt.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(short ? { spotifyLink: url } : { spotify: m ? m[1] : '' }) }); }
             catch (e) { throw new Error('This playlist couldn’t be opened. Check your connection.'); }
             if (r.status === 404) throw new Error('yt.php is missing on this server');
         }
@@ -33,17 +34,36 @@ const Importer = (() => {
     }
 
     function detect(link) {
-        const s = (link || '').trim();
+        let s = (link || '').trim();
+        const u = s.match(/https?:\/\/\S+/); if (u) s = u[0];            // a link pasted with some text around it
+        if (/^https?:\/\/(spotify\.link|spoti\.fi)\/[\w-]+/i.test(s)) return { kind: 'spotify-short', url: s.replace(/^http:/, 'https:').split(/[?#\s]/)[0] };
+        let b = s.match(/music\.youtube\.com\/browse\/VL([\w-]+)/i);    // YouTube Music desktop playlist page
+        if (b) return { kind: 'youtube', id: b[1] };
         let m = s.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(playlist|album)\/([A-Za-z0-9]+)/i) || s.match(/^spotify:(playlist|album):([A-Za-z0-9]+)/i);
         if (m) return { kind: 'spotify', type: m[1].toLowerCase(), id: m[2] };
         m = s.match(/[?&]list=([\w-]+)/);
-        if (m && /youtu/i.test(s)) return { kind: 'youtube', id: m[1] };
+        if (m && /youtu/i.test(s)) {
+            if (/^(LM|LL|WL)$/.test(m[1])) return { kind: 'private' };
+            return { kind: 'youtube', id: m[1] };
+        }
+        if (/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|artist|show|episode)\//i.test(s)) return { kind: 'spotify-other' };
+        if (/open\.spotify\.com\/collection\/tracks/i.test(s)) return { kind: 'private' };
         return null;
     }
+    // spotify.link/… short links open a page that points to the real playlist
+    async function resolveShort(url) {
+        const isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        let html = '';
+        if (window.darcamNative && window.darcamNative.fetchText) html = await window.darcamNative.fetchText(url);
+        else if (isCap) { const r = await fetch(url, { credentials: 'omit' }); html = (r.url || '') + ' ' + await r.text(); }
+        else return null;   // the web relay resolves it on the server
+        const m = html.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album)\/([A-Za-z0-9]{10,40})/);
+        return m ? { type: m[1], id: m[2] } : null;
+    }
 
-    async function fromSpotify(type, id) {
+    async function fromSpotify(type, id, shortUrl) {
         let html;
-        try { html = await fetchText(`https://open.spotify.com/embed/${type}/${id}`); }
+        try { html = await fetchText(shortUrl || `https://open.spotify.com/embed/${type}/${id}`); }
         catch (e) { throw e; }
         const m = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
         if (!m) throw new Error('Couldn’t read this Spotify link. Make sure the playlist is public.');
@@ -80,6 +100,14 @@ const Importer = (() => {
         if (input.text) return fromText(input.text, input.name);
         const d = detect(input.link);
         if (!d) throw new Error('Paste a Spotify or YouTube Music playlist link.');
+        if (d.kind === 'private') throw new Error('Liked songs can’t be read from outside the app. Copy them into a public playlist first, then share that link.');
+        if (d.kind === 'spotify-other') throw new Error('That’s a song or artist link. Share a playlist or an album instead.');
+        if (d.kind === 'spotify-short') {
+            const real = await resolveShort(d.url).catch(() => null);
+            if (real) return fromSpotify(real.type, real.id);
+            if (Site.onWeb()) return fromSpotify('', '', d.url);
+            throw new Error('Couldn’t open this Spotify link. Open it in Spotify, tap Share → Copy link, and try again.');
+        }
         return d.kind === 'spotify' ? fromSpotify(d.type, d.id) : fromYouTube(d.id);
     }
 
@@ -89,7 +117,7 @@ const Importer = (() => {
             <form data-f>
                 <div class="imp-pane" data-pane="link">
                     <input class="field" name="link" placeholder="Spotify or YouTube Music playlist link" autocomplete="off">
-                    <p class="imp-hint">Works with public playlists and albums. Open the playlist in Spotify or YouTube Music, tap <b>Share → Copy link</b>, and paste it here.</p>
+                    <p class="imp-hint">Works with public playlists and albums from <b>Spotify</b>, <b>YouTube Music</b> and <b>YouTube</b>. Open the playlist, tap <b>Share → Copy link</b>, and paste it here. Spotify links show up to 100 songs; for longer playlists, paste the song list instead.</p>
                 </div>
                 <div class="imp-pane" data-pane="text" hidden>
                     <input class="field" name="name" placeholder="Playlist name" maxlength="60" autocomplete="off">

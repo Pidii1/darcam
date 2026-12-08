@@ -97,20 +97,23 @@ const Pages = (() => {
             } catch (e) { if (alive(tok)) fill('#secForYou', ''); }
         }
         // Daily Mix: made once a day from what you play most
-        const special = (id, name, sub, kind) => `<a class="tile mix" href="#/mix/${id}"><div class="tile-art"><div class="mix-special ${kind}"><small>${kind === 'radar' ? 'NEW THIS WEEK' : 'LAST 30 DAYS'}</small><b>${esc(name)}</b></div><span class="fab" data-act="play-mix" data-mix="${id}">${ic('play')}</span></div><div class="tile-title">${esc(name)}</div><div class="tile-sub">${esc(sub)}</div></a>`;
-        let mixState = { mixes: DailyMix.cached(), radar: Radar.cached() };
+        const special = (id, name, sub, kind) => `<a class="tile mix" href="#/mix/${id}"><div class="tile-art"><div class="mix-special ${kind}"><small>${kind === 'radar' ? 'NEW THIS WEEK' : kind === 'discover' ? 'NEW TO YOU' : 'LAST 30 DAYS'}</small><b>${esc(name)}</b></div><span class="fab" data-act="play-mix" data-mix="${id}">${ic('play')}</span></div><div class="tile-title">${esc(name)}</div><div class="tile-sub">${esc(sub)}</div></a>`;
+        let mixState = { mixes: DailyMix.cached(), radar: Radar.cached(), disc: Discover.cached() };
         const showMix = () => {
             if (!alive(tok)) return;
             const rep = Radar.onRepeat();
             const tiles = [];
+            if (mixState.disc && mixState.disc.tracks.length) tiles.push(special('discover', 'Discover Weekly', mixState.disc.sub, 'discover'));
             if (mixState.radar && mixState.radar.tracks.length) tiles.push(special('radar', 'Release Radar', mixState.radar.sub, 'radar'));
             if (rep.tracks.length >= 5) tiles.push(special('repeat', 'On Repeat', 'The songs you play the most right now', 'repeat'));
             (mixState.mixes || []).forEach((m) => tiles.push(`<a class="tile mix" href="#/mix/${m.n}"><div class="tile-art">${DailyMix.cover(m)}<span class="fab" data-act="play-mix" data-mix="${m.n}">${ic('play')}</span></div><div class="tile-title">Daily Mix ${m.n}</div><div class="tile-sub">${esc(m.sub)}</div></a>`));
+            Blend.recent().forEach((b) => tiles.push(Blend.tile(b)));
             if (tiles.length) fill('#secMix', UI.section('Made for you', `<div class="hrow">${tiles.join('')}</div>`));
         };
         showMix();
         if (!mixState.mixes) DailyMix.get().then((m) => { mixState.mixes = m; showMix(); }).catch(() => {});
         if (!mixState.radar) Radar.get().then((r) => { mixState.radar = r; showMix(); }).catch(() => {});
+        if (!mixState.disc) Discover.get().then((r) => { mixState.disc = r; showMix(); }).catch(() => {});
         // Artists you might like: from the singers you play and like most
         const pool = Store.liked().concat(recent.slice(0, 30)).map(Catalog.normalize).filter((t) => !t.pending && t.artists && t.artists[0] && t.artists[0].name !== 'Unknown');
         const seeds = []; const seenA = new Set();
@@ -430,7 +433,7 @@ const Pages = (() => {
     async function mix(r, tok) {
         setTitle('Daily Mix');
         render(`<div class="page"><div class="hero sk"><div class="hero-inner"><div class="hero-art"></div><div class="hero-text"><div class="sk-line"></div></div></div></div>${UI.skeletonList(8)}</div>`);
-        if (r.id === 'radar' || r.id === 'repeat') return specialMix(r, tok);
+        if (r.id === 'radar' || r.id === 'repeat' || r.id === 'discover') return specialMix(r, tok);
         const mixes = await DailyMix.get();
         if (!alive(tok)) return;
         const m = (mixes || []).find((x) => String(x.n) === String(r.id));
@@ -462,17 +465,17 @@ const Pages = (() => {
     }
 
     async function specialMix(r, tok) {
-        const radar = r.id === 'radar';
-        const d = radar ? await Radar.get() : Radar.onRepeat();
+        const radar = r.id === 'radar', disc = r.id === 'discover';
+        const d = radar ? await Radar.get() : disc ? await Discover.get() : Radar.onRepeat();
         if (!alive(tok)) return;
-        const name = radar ? 'Release Radar' : 'On Repeat';
+        const name = radar ? 'Release Radar' : disc ? 'Discover Weekly' : 'On Repeat';
         setTitle(name);
-        if (!d || !d.tracks.length) { render(`<div class="empty big">${ic('music')}<p>${radar ? 'No new songs from your artists yet this week' : 'Play your favourite songs a few times and they’ll show up here'}</p></div>`); return; }
+        if (!d || !d.tracks.length) { render(`<div class="empty big">${ic('music')}<p>${radar ? 'No new songs from your artists yet this week' : disc ? 'Play and like a few songs first, and Discover Weekly will find new ones for you' : 'Play your favourite songs a few times and they’ll show up here'}</p></div>`); return; }
         const src = { type: 'mix', id: r.id, name };
         render(`<div class="page">
-            <header class="hero"><div class="hero-inner"><div class="hero-art"><div class="mix-special ${r.id === 'radar' ? 'radar' : 'repeat'} big"><small>${radar ? 'NEW THIS WEEK' : 'LAST 30 DAYS'}</small><b>${name}</b></div></div>
+            <header class="hero"><div class="hero-inner"><div class="hero-art"><div class="mix-special ${r.id} big"><small>${radar ? 'NEW THIS WEEK' : disc ? 'NEW TO YOU' : 'LAST 30 DAYS'}</small><b>${name}</b></div></div>
                 <div class="hero-text"><span class="hero-type">Made for you</span><h1 class="hero-title">${name}</h1>
-                <p class="hero-desc">${radar ? esc(d.sub) + '. Updated every week.' : 'The songs you’ve played the most in the last 30 days.'}</p>
+                <p class="hero-desc">${radar ? esc(d.sub) + '. Updated every week.' : disc ? esc(d.sub) + '. Songs you haven’t played yet, new every Monday.' : 'The songs you’ve played the most in the last 30 days.'}</p>
                 <div class="hero-meta">${d.tracks.length} songs</div></div></div></header>
             <div class="actions">
                 <button class="fab xl" data-pact="play">${ic('play')}</button>
@@ -789,6 +792,7 @@ const Pages = (() => {
                     ${pinned.map(card).join('')}
                     <a class="lib-card" href="#/wrapped"><span class="lib-art wrapped">${ic('chart')}</span><span class="lib-text"><b>Darcam Wrapped</b><small>Your listening stats</small></span></a>
                     <button class="lib-card" data-action="jam"><span class="lib-art jam">${ic('users')}</span><span class="lib-text"><b>Listen together</b><small>Start or join a Jam</small></span></button>
+                    <button class="lib-card" data-action="import-playlist"><span class="lib-art import">${ic('download')}</span><span class="lib-text"><b>Import playlists</b><small>From Spotify or YouTube Music</small></span></button>
                     <button class="lib-card" data-action="transfer"><span class="lib-art transfer">${ic('qr')}</span><span class="lib-text"><b>Move to another device</b><small>Send your library with a QR code</small></span></button>
                     ${rest.map(card).join('')}
                 </div>`;

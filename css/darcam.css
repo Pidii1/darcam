@@ -951,6 +951,7 @@ html.is-electron .electron-only { display: inline-flex !important; }
 @media (max-width: 720px) { .wr-hero { grid-template-columns: 1fr; } .wr-facts { grid-template-columns: repeat(3, 1fr); grid-template-rows: none; } .wr-facts div { flex-direction: column; gap: 2px; padding: 12px; } }
 .lib-art.wrapped { background: linear-gradient(135deg, #8b5cf6, #ff4f93); color: #fff; display: flex; align-items: center; justify-content: center; }
 .lib-art.transfer { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; display: flex; align-items: center; justify-content: center; }
+.lib-art.import { background: linear-gradient(135deg, #1db954, #0f5132); color: #fff; display: flex; align-items: center; justify-content: center; }
 button.lib-card { text-align: left; font: inherit; color: inherit; }
 /* lyric share */
 .ly.share-mode .ly-line:not(.ly-dots) { cursor: pointer; opacity: .55; }
@@ -1046,6 +1047,14 @@ kbd { font: 700 12px/1 ui-monospace, Menlo, monospace; padding: 5px 8px; border-
 .mix-special { width: 100%; height: 100%; aspect-ratio: 1; border-radius: inherit; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; box-sizing: border-box; color: #fff; }
 .mix-special.radar { background: linear-gradient(150deg, #10b981, #064e3b); }
 .mix-special.repeat { background: linear-gradient(150deg, #ff4f93, #e5243b); }
+.mix-special.discover { background: linear-gradient(150deg, #6366f1, #1e1b4b); }
+.mix-special.blend { background: linear-gradient(150deg, #f59e0b, #ff3d8b 60%, #8b5cf6); position: relative; }
+.mix-special .bl-faces { position: absolute; top: 14px; left: 14px; display: flex; }
+.mix-special .bl-face { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.9); background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; box-sizing: border-box; }
+.mix-special .bl-face + .bl-face { margin-left: -12px; }
+.mix-special.big .bl-face { width: 72px; height: 72px; font-size: 28px; }
+.mix-special.big .bl-faces { top: 20px; left: 20px; }
+.bl-pct { color: var(--accent-2); font-weight: 800; }
 .mix-special small { font-size: 11px; font-weight: 800; letter-spacing: .08em; opacity: .85; }
 .mix-special b { font-size: 22px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; }
 .mix-special.big b { font-size: 32px; } .mix-special.big { padding: 20px; }

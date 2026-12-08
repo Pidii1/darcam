@@ -32,6 +32,32 @@ const Friends = (() => {
     const toTrack = (x) => ({ id: x.id, youtube_id: x.id, name: x.name, artists: [{ name: x.artist || 'Unknown', id: '' }], album: { name: x.artist, images: [{ url: x.cover || `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg` }] },
         cover: x.cover || `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg`, cover_lg: x.cover ? x.cover.replace(/=w\d+-h\d+/, '=w544-h544') : `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`, duration_ms: (x.dur || 0) * 1000, kind: 'song', _n: 1 });
 
+    // Blend: share the songs and singers you play most (once a day), so friends can make a Blend with you
+    function myTaste() {
+        const d = new Date(); d.setDate(d.getDate() - 90);
+        const r = Stats.range(Stats.day(d), Stats.day());
+        const songs = [], seen = new Set();
+        const push = (t) => { const x = slim(t); if (!x || !x.id || seen.has(x.id) || songs.length >= 50) return; seen.add(x.id); songs.push(x); };
+        r.topSongs.filter((x) => x.n >= 1).slice(0, 40).map(Stats.toTrack).forEach(push);
+        Store.liked().map(Catalog.normalize).filter((t) => !t.pending).forEach(push);
+        const artists = r.topArtists.slice(0, 20).map((a) => a.name);
+        songs.forEach((x) => { const a = (x.artist || '').split(/\s*,\s*/)[0]; if (a && a !== 'Unknown' && !artists.includes(a) && artists.length < 20) artists.push(a); });
+        return { songs, artists };
+    }
+    async function pushTaste(forceNow) {
+        if (!me || !share()) return;
+        const last = LS.get('dc_taste_at', 0);
+        if (!forceNow && Date.now() - last < 20 * 3600e3) return;
+        const t = myTaste();
+        if (!t.songs.length) return;
+        try { await call({ op: 'settaste', ...auth(), taste: t }); LS.set('dc_taste_at', Date.now()); } catch (e) {}
+    }
+    async function taste(code) {
+        await ensure();
+        await pushTaste(true);
+        return call({ op: 'taste', ...auth(), friend: code });
+    }
+
     async function sync(force) {
         if (busy || !Site.api('friends.php')) return;
         if (!me && !force) return;            // only make a friend code once you open Friends
@@ -45,6 +71,7 @@ const Friends = (() => {
             if ((p.pic64 || '') !== lastPicSent) { body.pic = p.pic64 || ''; }
             const r = await call(body);
             lastPicSent = p.pic64 || '';
+            pushTaste();
             const prevFriends = new Set(data.friends.map((f) => f.code));
             data = { friends: r.friends || [], requests: r.requests || [], messages: r.messages || [] };
             // tell about new things
@@ -242,6 +269,7 @@ const Friends = (() => {
                 f.now ? { icon: 'play', label: 'Play ' + f.now.name, run: () => Player.playList([toTrack(f.now)], 0, { type: 'friend', name: f.name + '’s song' }) } : null,
                 f.now ? { icon: 'queue', label: 'Add their song to queue', run: () => Player.addToQueue(toTrack(f.now)) } : null,
                 { icon: 'users', label: inJam ? 'Invite to my Jam' : 'Invite to a Jam (start one first)', run: () => inviteToJam(f) },
+                { icon: 'heart', label: 'Blend with ' + f.name, run: () => { location.hash = '#/blend/' + f.code; } },
                 Player.current() ? { icon: 'share', label: 'Send what I’m playing', run: async () => { try { await send(f.code, { kind: 'song', track: slim(Player.current()) }); UI.toast('Sent to ' + f.name, 'success'); } catch (e) { UI.toast(e.message, 'error'); } } } : null,
                 { icon: 'x', label: 'Remove friend', danger: true, run: () => remove(f) },
             ]);
@@ -256,5 +284,5 @@ const Friends = (() => {
         setTimeout(() => addByCode(r.id), 600);
     }
     if (typeof Pages !== 'undefined' && Pages.addRoute) { Pages.addRoute('friends', page); Pages.addRoute('friend', friendLink); }
-    return { start, sync, sendSong, inviteToJam, addByCode, get ready() { return !!Site.api('friends.php'); }, get code() { return me && me.code; }, get friends() { return data.friends; } };
+    return { start, sync, sendSong, inviteToJam, addByCode, taste, myTaste, profile, get ready() { return !!Site.api('friends.php'); }, get code() { return me && me.code; }, get friends() { return data.friends; } };
 })();

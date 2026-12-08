@@ -14,6 +14,17 @@ module.exports = async (req, res) => {
     try { input = await readBody(req, 65536); } catch (e) { return sendJson(res, 400, { error: 'Bad request' }); }
     if (!input || typeof input !== 'object') return sendJson(res, 400, { error: 'Bad request' });
 
+    // Spotify short links (spotify.link/…): find the playlist they point to
+    if (input.spotifyLink !== undefined) {
+        const link = String(input.spotifyLink);
+        if (!/^https:\/\/(spotify\.link|spoti\.fi)\/[\w-]{3,40}$/i.test(link)) return sendJson(res, 400, { error: 'Bad link' });
+        try {
+            const r = await fetchTimeout(link, { headers: { 'User-Agent': UA, 'Accept-Language': 'en' }, redirect: 'follow' }, 15000);
+            const m = /open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album)\/([A-Za-z0-9]{10,40})/.exec((r.url || '') + ' ' + await r.text());
+            if (!m) return sendJson(res, 404, { error: 'Not a playlist link' });
+            input.spotify = m[1] + '/' + m[2];
+        } catch (e) { return sendJson(res, 502, { error: 'Spotify did not answer', status: 0 }); }
+    }
     // Spotify playlist import: read the public embed page
     if (input.spotify !== undefined) {
         const m = /^(playlist|album)\/([A-Za-z0-9]{10,40})$/.exec(String(input.spotify));

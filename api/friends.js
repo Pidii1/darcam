@@ -24,7 +24,7 @@ async function redis(cmds) {
     return out.map((x) => { if (x.error) throw new Error(x.error); return x.result; });
 }
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
-const K = { user: (c) => 'fr:u:' + c, friends: (c) => 'fr:f:' + c, reqs: (c) => 'fr:r:' + c, inbox: (c) => 'fr:i:' + c, names: 'fr:names' };
+const K = { user: (c) => 'fr:u:' + c, friends: (c) => 'fr:f:' + c, reqs: (c) => 'fr:r:' + c, inbox: (c) => 'fr:i:' + c, taste: (c) => 'fr:t:' + c, names: 'fr:names' };
 // names are kept in one sorted list ("pidii|NJN9KM") so people can be found by typing the start of a name
 const nameKey = (name, code) => String(name || '').toLowerCase().normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 24) + '|' + code;
 async function indexName(code, u) {
@@ -117,6 +117,20 @@ module.exports = async (req, res) => {
             const requests = flatList(rq).map((c) => map[c] && { code: c, name: map[c].name, pic: map[c].pic || '' }).filter(Boolean);
             const messages = (inbox || []).map(parse).filter(Boolean);
             return out(200, { friends, requests, messages, me: { code, name: meU.name, share: meU.share } });
+        }
+        if (op === 'settaste') {        // the songs and singers I play most, for Blend with friends
+            const t = input.taste && typeof input.taste === 'object' ? input.taste : {};
+            const songs = (Array.isArray(t.songs) ? t.songs : []).slice(0, 60).map(cleanTrack).filter(Boolean);
+            const artists = (Array.isArray(t.artists) ? t.artists : []).slice(0, 25).map((a) => cleanStr(a, 80)).filter(Boolean);
+            await redis([['SET', K.taste(code), JSON.stringify({ songs, artists, at: now }), 'EX', KEEP]]);
+            return out(200, { ok: true });
+        }
+        if (op === 'taste') {           // a friend's taste (only for friends)
+            const f = cleanCode(input.friend);
+            const [isF, raw, rawU] = await redis([['SISMEMBER', K.friends(code), f], ['GET', K.taste(f)], ['GET', K.user(f)]]);
+            if (!isF) throw new Fail(403, 'Only friends can Blend');
+            const u = parse(rawU) || {};
+            return out(200, { taste: parse(raw), name: u.name || 'Friend', pic: u.pic || '' });
         }
         if (op === 'find') {            // look people up by name (or code)
             const q = String(input.q || '').toLowerCase().normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 24);

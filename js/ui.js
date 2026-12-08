@@ -526,7 +526,7 @@ const UI = (() => {
             if (mxPlay && (mxPlay.dataset.mix === 'radar' || mxPlay.dataset.mix === 'repeat')) {
                 e.preventDefault(); e.stopPropagation();
                 const id = mxPlay.dataset.mix;
-                (id === 'radar' ? Radar.get() : Promise.resolve(Radar.onRepeat())).then((d) => { if (d && d.tracks.length) Player.playList(d.tracks, 0, { type: 'mix', id, name: id === 'radar' ? 'Release Radar' : 'On Repeat' }); });
+                (id === 'radar' ? Radar.get() : id === 'discover' ? Discover.get() : Promise.resolve(Radar.onRepeat())).then((d) => { if (d && d.tracks.length) Player.playList(d.tracks, 0, { type: 'mix', id, name: id === 'radar' ? 'Release Radar' : id === 'discover' ? 'Discover Weekly' : 'On Repeat' }); });
                 return;
             }
             if (mxPlay) { e.preventDefault(); e.stopPropagation(); DailyMix.get().then((ms) => { const m = (ms || []).find((x) => String(x.n) === mxPlay.dataset.mix); if (m) Player.playList(m.tracks, 0, { type: 'mix', id: 'mix' + m.n, name: 'Daily Mix ' + m.n }); }); return; }
