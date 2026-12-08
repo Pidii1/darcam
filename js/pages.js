@@ -58,7 +58,7 @@ const Pages = (() => {
                     : `<div class="welcome glass-soft"><div class="welcome-mark">${LOGO_SVG}</div><div><h3>Welcome to Darcam</h3><p>No account, no login. Search for a song, press play, and all your playlists stay on this device.</p><a class="btn primary" href="#/search">${ic('search')}<span>Search songs</span></a></div></div>`}
                 <section class="sec" id="secTop"><div class="sec-head"><h2>Top 10 Malaysia</h2></div><div class="top10">${UI.skeletonList(10)}</div></section>
                 ${recent.length ? UI.section('Recently played', UI.tileRow(recent.slice(0, 16), { type: 'recent', name: 'Recently played' })) : ''}
-                <div id="secMix"></div>
+                <div id="secMix"></div><div id="secGMix"></div>
                 <div id="secForYou"></div>
                 <div id="secArtists"></div>
                 <section class="sec" id="secTrend"><div class="sec-head"><h2>Trending in Malaysia</h2></div>${UI.skeletonRow()}</section>
@@ -114,6 +114,10 @@ const Pages = (() => {
         if (!mixState.mixes) DailyMix.get().then((m) => { mixState.mixes = m; showMix(); }).catch(() => {});
         if (!mixState.radar) Radar.get().then((r) => { mixState.radar = r; showMix(); }).catch(() => {});
         if (!mixState.disc) Discover.get().then((r) => { mixState.disc = r; showMix(); }).catch(() => {});
+        // Song mixes by genre (shuffled songs like yours)
+        const showG = (ms) => { if (alive(tok) && ms && ms.length) fill('#secGMix', UI.section('Your song mixes', `<div class="hrow">${ms.map(GenreMix.tile).join('')}</div>`)); };
+        const gc = GenreMix.cached();
+        if (gc && gc.length) showG(gc); else GenreMix.get().then(showG).catch(() => {});
         // Artists you might like: from the singers you play and like most
         const pool = Store.liked().concat(recent.slice(0, 30)).map(Catalog.normalize).filter((t) => !t.pending && t.artists && t.artists[0] && t.artists[0].name !== 'Unknown');
         const seeds = []; const seenA = new Set();
@@ -1020,5 +1024,5 @@ const Pages = (() => {
     }
 
     const routes = { home, search, artist, list, playlist, liked, library, settings, mix, wrapped, folder, genre, s: sharedSong, p: sharedList, jam: jamLink };
-    return { go, playRemotePlaylist, addRoute: (name, fn) => { routes[name] = fn; } };
+    return { go, playRemotePlaylist, GENRES, MOODS, addRoute: (name, fn) => { routes[name] = fn; } };
 })();

@@ -136,7 +136,7 @@ const Blend = (() => {
                 <button class="fab xl" data-bact="play">${ic('play')}</button>
                 <button class="icon-btn lg" data-bact="shuffle" title="Shuffle">${ic('shuffle')}</button>
                 <button class="btn ghost" data-bact="save">${ic('plus')}<span>Save to Library</span></button>
-                <button class="btn ghost" data-bact="refresh">${ic('sync')}<span>Refresh</span></button>
+                <button class="icon-btn lg" data-bact="refresh" title="Refresh" aria-label="Refresh">${ic('sync')}</button>
             </div>
             ${UI.trackList(b.tracks, src)}
         </div>`;
@@ -157,4 +157,131 @@ const Blend = (() => {
     }, true);
     if (typeof Pages !== 'undefined' && Pages.addRoute) Pages.addRoute('blend', page);
     return { make, recent, tile, cover };
+})();
+
+// =====================================================================
+// Song mixes by genre: finds the genres you play (Pop Melayu, Indonesia, Indie, K-Pop…)
+// and makes a shuffled mix of songs like yours for each one. New songs every day.
+// =====================================================================
+const GenreMix = (() => {
+    const wk = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return Stats.day(d); };
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/\s+/g, ' ').trim();
+    const genres = () => (typeof Pages !== 'undefined' && Pages.GENRES) || [];
+    let poolBuild = null;
+    // the singers each genre is made of, from YouTube Music (once a week)
+    async function pools() {
+        const c = LS.get('dc_gpool', null);
+        if (c && c.w === wk()) return c.p;
+        if (poolBuild) return poolBuild;
+        poolBuild = (async () => {
+            const p = {};
+            for (const [k, , , songQ] of genres()) {
+                const names = new Set();
+                try {
+                    const songs = await Catalog.searchSongs(songQ);
+                    songs.slice(0, 20).forEach((t) => names.add(norm(firstArtist(t))));
+                    for (const s of songs.slice(0, 2)) { try { (await Catalog.radio(s)).forEach((t) => names.add(norm(firstArtist(t)))); } catch (e) {} }
+                } catch (e) {}
+                names.delete(''); names.delete('unknown');
+                if (names.size) p[k] = [...names].slice(0, 120);
+            }
+            if (Object.keys(p).length) LS.set('dc_gpool', { w: wk(), p });
+            return p;
+        })().finally(() => { poolBuild = null; });
+        return poolBuild;
+    }
+    // what you play, with how much
+    function taste() {
+        const d = new Date(); d.setDate(d.getDate() - 90);
+        const r = Stats.range(Stats.day(d), Stats.day());
+        const artists = {}, songs = r.topSongs.slice(0, 80).map((s) => ({ t: Stats.toTrack(s), w: s.n + 1 }));
+        r.topArtists.forEach((a) => (artists[norm(a.name)] = (artists[norm(a.name)] || 0) + a.s / 60 + 1));
+        Store.liked().map(Catalog.normalize).filter((t) => !t.pending).forEach((t) => { artists[norm(firstArtist(t))] = (artists[norm(firstArtist(t))] || 0) + 3; songs.push({ t, w: 3 }); });
+        return { artists, songs };
+    }
+    const script = (s) => /[가-힯]/.test(s) ? 'kpop' : /[぀-ヿ]/.test(s) ? 'jpop' : '';
+    // your genres, best first
+    async function mine() {
+        const p = await pools(), tst = taste(), score = {};
+        Object.entries(p).forEach(([k, names]) => { names.forEach((n) => { if (tst.artists[n]) score[k] = (score[k] || 0) + tst.artists[n]; }); });
+        tst.songs.forEach(({ t, w }) => { const g = script(T.title(t) + ' ' + T.artist(t)); if (g) score[g] = (score[g] || 0) + w * 2; });
+        return Object.entries(score).filter(([, s]) => s >= 3).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k);
+    }
+    const dayKey = () => 'dc_gmix_' + Stats.day();
+    let building = null;
+    async function build() {
+        const keys = await mine();
+        if (!keys.length) return [];
+        const p = await pools(), tst = taste(), out = [], used = [];
+        for (const k of keys) {
+            const g = genres().find((x) => x[0] === k); if (!g) continue;
+            const pool = new Set(p[k] || []);
+            const inG = (t) => pool.has(norm(firstArtist(t))) || script(T.title(t) + ' ' + T.artist(t)) === k;
+            const own = tst.songs.filter(({ t }) => inG(t)).map(({ t }) => t);
+            // skip a genre that is mostly the same songs as one you already got (e.g. Indonesia and Indie)
+            const ownKeys = new Set(own.map(songKey));
+            if (used.some((u) => [...ownKeys].filter((x) => u.has(x)).length > 0.6 * Math.min(u.size, ownKeys.size))) continue;
+            used.push(ownKeys);
+            const seen = new Set(), list = [];
+            const add = (t, cap) => { const key = songKey(t); if (t.pending || seen.has(key) || list.length >= cap) return; seen.add(key); list.push(slimTrack(t)); };
+            shuffleArr(own.slice()).slice(0, 8).forEach((t) => add(t, 40));                      // a few of yours
+            for (const s of shuffleArr(own.slice()).slice(0, 3)) { try { (await Catalog.radio(s)).filter(inG).forEach((t) => add(t, 40)); } catch (e) {} }
+            if (list.length < 25) { try { (await Catalog.searchSongs(g[3])).forEach((t) => add(t, 40)); } catch (e) {} }
+            if (list.length < 10) continue;
+            const tracks = shuffleArr(list);
+            const names = [...new Set(tracks.map(firstArtist).filter((x) => x && x !== 'Unknown'))];
+            out.push({ k, name: g[1] + ' Mix', c1: g[4], c2: g[5], sub: names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : ''), tracks });
+        }
+        if (out.length) {
+            Object.keys(localStorage).filter((x) => x.startsWith('dc_gmix_') && x !== dayKey()).forEach((x) => localStorage.removeItem(x));
+            LS.set(dayKey(), out);
+        }
+        return out;
+    }
+    function get() {
+        const c = LS.get(dayKey(), null);
+        if (c && c.length) return Promise.resolve(c);
+        if (!building) building = build().finally(() => { building = null; });
+        return building;
+    }
+    const cached = () => LS.get(dayKey(), null);
+    const cover = (m, big) => `<div class="mix-special gmix ${big ? 'big' : ''}" style="background:linear-gradient(150deg, ${m.c1}, ${m.c2})"><small>SONG MIX</small><b>${esc(m.name.replace(/ Mix$/, ''))}<br>Mix</b></div>`;
+    const tile = (m) => `<a class="tile mix" href="#/gmix/${esc(m.k)}"><div class="tile-art">${cover(m)}<span class="fab" data-gmix-play="${esc(m.k)}">${ic('play')}</span></div><div class="tile-title">${esc(m.name)}</div><div class="tile-sub">${esc(m.sub)}</div></a>`;
+    const play = (m) => Player.playList(shuffleArr(m.tracks.slice()), 0, { type: 'mix', id: 'gmix-' + m.k, name: m.name });
+
+    async function page(r) {
+        const v = document.getElementById('view');
+        document.getElementById('tbTitle').textContent = 'Song mix';
+        v.innerHTML = `<div class="page"><div class="hero sk"><div class="hero-inner"><div class="hero-art"></div><div class="hero-text"><div class="sk-line"></div></div></div></div>${UI.skeletonList(8)}</div>`;
+        const ms = await get().catch(() => []);
+        if (!location.hash.startsWith('#/gmix/')) return;
+        const m = (ms || []).find((x) => x.k === r.id);
+        if (!m) { v.innerHTML = `<div class="page"><div class="empty big">${ic('music')}<p>Play a few more songs, and your song mixes will show up on Home.</p><a class="btn primary" href="#/search">${ic('search')}<span>Search songs</span></a></div></div>`; hydrateIcons(v); return; }
+        const src = { type: 'mix', id: 'gmix-' + m.k, name: m.name };
+        document.getElementById('tbTitle').textContent = m.name;
+        v.innerHTML = `<div class="page">
+            <header class="hero"><div class="hero-inner"><div class="hero-art">${cover(m, true)}</div>
+                <div class="hero-text"><span class="hero-type">Song mix</span><h1 class="hero-title">${esc(m.name)}</h1>
+                <p class="hero-desc">${esc(m.sub)}. Songs like the ones you play, in random order. New every day.</p>
+                <div class="hero-meta">${m.tracks.length} songs</div></div></div></header>
+            <div class="actions">
+                <button class="fab xl" data-gact="play" title="Play in random order">${ic('shuffle')}</button>
+                <button class="btn ghost" data-gact="save">${ic('plus')}<span>Save to Library</span></button>
+            </div>
+            ${UI.trackList(m.tracks, src)}
+        </div>`;
+        hydrateIcons(v);
+        v.querySelector('.actions').addEventListener('click', (e) => {
+            const x = e.target.closest('[data-gact]'); if (!x) return;
+            if (x.dataset.gact === 'play') play(m);
+            if (x.dataset.gact === 'save') { Store.importPlaylist({ name: m.name + ' · ' + new Date().toLocaleDateString(), description: m.sub, tracks: m.tracks }); UI.toast('Saved to Library', 'success'); }
+        });
+    }
+    document.addEventListener('click', (e) => {
+        const p = e.target.closest('[data-gmix-play]'); if (!p) return;
+        e.preventDefault(); e.stopPropagation();
+        get().then((ms) => { const m = (ms || []).find((x) => x.k === p.dataset.gmixPlay); if (m) play(m); });
+    }, true);
+    if (typeof Pages !== 'undefined' && Pages.addRoute) Pages.addRoute('gmix', page);
+    return { get, cached, tile, mine };
 })();
