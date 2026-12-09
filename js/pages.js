@@ -928,7 +928,7 @@ const Pages = (() => {
                     <button class="btn ghost" data-sact="clear-search">${ic('history')}<span>Clear search history</span></button>
                     <button class="btn ghost" data-sact="clear-cache">${ic('trash')}<span>Clear cache</span></button>
                 </div>
-                <input type="file" id="importPick" accept="application/json,.json" hidden>
+                <input type="file" id="importPick" accept="application/json,text/plain,application/octet-stream,.json,.txt" hidden>
             </section>
             <section class="set-group" id="installGroup" ${window.__dcInstall ? '' : 'hidden'}><h3>App</h3>
                 <div class="set-row"><span><b>Install Darcam</b><small>Open it from your home screen like a normal app</small></span><button class="btn primary sm" data-sact="install">Install</button></div>
@@ -977,14 +977,30 @@ const Pages = (() => {
             Lyrics.render();
             UI.toast('Saved');
         });
+        // Backup: on the phone app a download link does nothing, so open the share sheet
+        // (save it to Files or Drive, or send it to yourself) and give it to Restore backup on the other device.
+        async function backupLibrary() {
+            const json = Store.exportJSON(), name = 'darcam-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+            const cap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland;
+            if (cap && cap.shareImage) {
+                try {
+                    const bytes = new TextEncoder().encode(json); let bin = '';
+                    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+                    await cap.shareImage({ data: btoa(bin), name, type: 'application/json', title: 'Save your Darcam backup' });
+                    UI.toast('Save it to Files or Drive, or send it to yourself, then open Restore backup on the other device');
+                    return;
+                } catch (e) { UI.toast('Couldn’t open the share menu. Update Darcam and try again.', 'error'); return; }
+            }
+            const blob = new Blob([json], { type: 'application/json' });
+            const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name;
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+            UI.toast('Backup saved: ' + name, 'success');
+        }
         v.addEventListener('click', (e) => {
             const b = e.target.closest('[data-sact]'); if (!b) return;
             const a = b.dataset.sact;
-            if (a === 'export') {
-                const blob = new Blob([Store.exportJSON()], { type: 'application/json' });
-                const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'darcam-backup-' + new Date().toISOString().slice(0, 10) + '.json'; link.click();
-                setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-            }
+            if (a === 'export') backupLibrary();
             if (a === 'import') $('#importPick').click();
             if (a === 'car') CarMode.open();
             if (a === 'update') Updater.check(true);
