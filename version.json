@@ -1,14 +1,16 @@
 {
-  "version": "3.1.1",
+  "version": "3.1.4",
   "notes": [
+    "Phone back button now goes to the previous page (and closes menus and pop-ups) instead of leaving the app. On Home it puts Darcam in the background so your music keeps playing",
+    "Fixed: opening a playlist from Search showed \"pid is not defined\" instead of the songs",
+    "Home: all your mixes are now in one row, Mixed for you, right under the songs you played last",
     "Backup library now works on the phone app: it opens the share menu so you can save the file to Files or Drive, or send it to yourself, then use Restore backup on your PC",
     "Restore backup accepts backup files saved from WhatsApp, Telegram and Drive",
     "Song mixes: shuffled mixes for the genres you play (like Indonesia Mix, K-Pop Mix, Pop Melayu Mix), new every day",
     "Blend: one playlist from your taste and a friend's, with a taste match score (Friends \u2192 \u22ef \u2192 Blend)",
-    "Discover Weekly: songs you haven't played yet, picked from what you love, new every Monday",
-    "Import is easier to find in Library, and works with spotify.link short links and more YouTube Music links"
+    "Discover Weekly: songs you haven't played yet, picked from what you love, new every Monday"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.1.1/Darcam-3_1_1.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.1.4/Darcam-3_1_4.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

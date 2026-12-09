@@ -56,9 +56,9 @@ const Pages = (() => {
                 </header>
                 ${quick.length ? `<div class="quick-grid">${quick.map((t, i) => quickItem(t, qid, i)).join('')}</div>`
                     : `<div class="welcome glass-soft"><div class="welcome-mark">${LOGO_SVG}</div><div><h3>Welcome to Darcam</h3><p>No account, no login. Search for a song, press play, and all your playlists stay on this device.</p><a class="btn primary" href="#/search">${ic('search')}<span>Search songs</span></a></div></div>`}
+                <div id="secMix">${Object.keys(Stats.data.days).length || Store.liked().length ? UI.section('Mixed for you', UI.skeletonRow(6)) : ''}</div>
                 <section class="sec" id="secTop"><div class="sec-head"><h2>Top 10 Malaysia</h2></div><div class="top10">${UI.skeletonList(10)}</div></section>
                 ${recent.length ? UI.section('Recently played', UI.tileRow(recent.slice(0, 16), { type: 'recent', name: 'Recently played' })) : ''}
-                <div id="secMix"></div><div id="secGMix"></div>
                 <div id="secForYou"></div>
                 <div id="secArtists"></div>
                 <section class="sec" id="secTrend"><div class="sec-head"><h2>Trending in Malaysia</h2></div>${UI.skeletonRow()}</section>
@@ -98,26 +98,26 @@ const Pages = (() => {
         }
         // Daily Mix: made once a day from what you play most
         const special = (id, name, sub, kind) => `<a class="tile mix" href="#/mix/${id}"><div class="tile-art"><div class="mix-special ${kind}"><small>${kind === 'radar' ? 'NEW THIS WEEK' : kind === 'discover' ? 'NEW TO YOU' : 'LAST 30 DAYS'}</small><b>${esc(name)}</b></div><span class="fab" data-act="play-mix" data-mix="${id}">${ic('play')}</span></div><div class="tile-title">${esc(name)}</div><div class="tile-sub">${esc(sub)}</div></a>`;
-        let mixState = { mixes: DailyMix.cached(), radar: Radar.cached(), disc: Discover.cached() };
+        let mixState = { mixes: DailyMix.cached(), radar: Radar.cached(), disc: Discover.cached(), g: GenreMix.cached() };
         const showMix = () => {
             if (!alive(tok)) return;
             const rep = Radar.onRepeat();
-            const tiles = [];
+            const tiles = (mixState.g || []).map(GenreMix.tile);
             if (mixState.disc && mixState.disc.tracks.length) tiles.push(special('discover', 'Discover Weekly', mixState.disc.sub, 'discover'));
             if (mixState.radar && mixState.radar.tracks.length) tiles.push(special('radar', 'Release Radar', mixState.radar.sub, 'radar'));
             if (rep.tracks.length >= 5) tiles.push(special('repeat', 'On Repeat', 'The songs you play the most right now', 'repeat'));
             (mixState.mixes || []).forEach((m) => tiles.push(`<a class="tile mix" href="#/mix/${m.n}"><div class="tile-art">${DailyMix.cover(m)}<span class="fab" data-act="play-mix" data-mix="${m.n}">${ic('play')}</span></div><div class="tile-title">Daily Mix ${m.n}</div><div class="tile-sub">${esc(m.sub)}</div></a>`));
             Blend.recent().forEach((b) => tiles.push(Blend.tile(b)));
-            if (tiles.length) fill('#secMix', UI.section('Made for you', `<div class="hrow">${tiles.join('')}</div>`));
+            if (tiles.length) fill('#secMix', UI.section('Mixed for you', `<div class="hrow">${tiles.join('')}</div>`));
+            else if (mixState.done) fill('#secMix', '');
         };
         showMix();
         if (!mixState.mixes) DailyMix.get().then((m) => { mixState.mixes = m; showMix(); }).catch(() => {});
         if (!mixState.radar) Radar.get().then((r) => { mixState.radar = r; showMix(); }).catch(() => {});
         if (!mixState.disc) Discover.get().then((r) => { mixState.disc = r; showMix(); }).catch(() => {});
-        // Song mixes by genre (shuffled songs like yours)
-        const showG = (ms) => { if (alive(tok) && ms && ms.length) fill('#secGMix', UI.section('Your song mixes', `<div class="hrow">${ms.map(GenreMix.tile).join('')}</div>`)); };
-        const gc = GenreMix.cached();
-        if (gc && gc.length) showG(gc); else GenreMix.get().then(showG).catch(() => {});
+        if (!mixState.g) GenreMix.get().then((g) => { mixState.g = g; showMix(); }).catch(() => {});
+        // if nothing shows up, drop the placeholder instead of leaving an empty row
+        Promise.allSettled([DailyMix.get(), Radar.get(), Discover.get(), GenreMix.get()]).then(() => { mixState.done = true; showMix(); });
         // Artists you might like: from the singers you play and like most
         const pool = Store.liked().concat(recent.slice(0, 30)).map(Catalog.normalize).filter((t) => !t.pending && t.artists && t.artists[0] && t.artists[0].name !== 'Unknown');
         const seeds = []; const seenA = new Set();
@@ -408,7 +408,7 @@ const Pages = (() => {
         render(`<div class="page">
             <header class="hero" style="--banner:url('${esc(d.info.image_lg || d.info.image || '')}')">
                 <div class="hero-inner"><div class="hero-art">${UI.art(d.info.image_lg || d.info.image)}</div>
-                <div class="hero-text"><span class="hero-type">${pid && (Store.playlist(pid) || {}).smart ? 'Smart playlist' : 'Playlist'}</span><h1 class="hero-title">${esc(d.info.name)}</h1>
+                <div class="hero-text"><span class="hero-type">Playlist</span><h1 class="hero-title">${esc(d.info.name)}</h1>
                 <div class="hero-meta">${esc(d.info.owner || '')} · ${d.tracks.length} songs${total ? ' · ' + Math.round(total / 60) + ' min' : ''}</div></div></div>
             </header>
             <div class="actions">

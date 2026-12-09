@@ -515,6 +515,30 @@ const UI = (() => {
         return true;
     }
 
+    // phone back button (Android): close what is open, else go to the previous page,
+    // else go Home, and on Home put the app in the background (the music keeps playing)
+    function phoneBack() {
+        const md = $('#modal');
+        if (md && md.classList.contains('show')) { md.classList.remove('show'); setTimeout(() => { if (!md.classList.contains('show')) md.innerHTML = ''; }, 250); return; }
+        if ($('#menu').classList.contains('show')) { closeMenu(); return; }
+        if ($('#queue').classList.contains('open')) { toggleQueue(false); return; }
+        if (npOpen && !(history.state && history.state.np)) { closeNP(true); return; }
+        const minimize = () => { const pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland; if (pl && pl.minimize) pl.minimize().catch(() => {}); };
+        const route = () => location.hash.replace(/^#\/?/, '');
+        if (!history.state && (!route() || route() === 'home')) { minimize(); return; }
+        let moved = false; const mark = () => { moved = true; };
+        addEventListener('popstate', mark, { once: true }); addEventListener('hashchange', mark, { once: true });
+        history.back();
+        setTimeout(() => {
+            removeEventListener('popstate', mark); removeEventListener('hashchange', mark);
+            if (moved) return;
+            const h = route();
+            if (h && h !== 'home') { location.replace('#/home'); return; }
+            minimize();
+        }, 300);
+    }
+    window.__dcBack = phoneBack;
+
     function bind() {
         hydrateIcons();
         $$('[data-logo]').forEach((e) => (e.innerHTML = LOGO_SVG));
