@@ -352,9 +352,23 @@ const Catalog = (() => {
             const dur = IT.secs(IT.text(IT.first(it.fixedColumns, 'text')));
             top.push(toTrack(vid, sn, { duration: dur, views: IT.num(IT.text(cols[2])) }));
         });
-        const related = [], playlists = [];
+        const related = [], playlists = [], albums = [], singles = [];
+        let songsId = '', albumsMore = null, singlesMore = null;
+        // "Top songs" only shows 5: its title links to the full list of the artist's songs
+        IT.all(j, 'musicShelfRenderer').forEach((sh) => {
+            const be = (IT.first(sh.title, 'browseEndpoint') || (sh.bottomEndpoint && sh.bottomEndpoint.browseEndpoint) || {});
+            if (!songsId && /^VL/.test(be.browseId || '')) songsId = be.browseId.slice(2);
+        });
         IT.all(j, 'musicCarouselShelfRenderer').forEach((c) => {
             const t = IT.text(IT.first(c.header, 'title')).toLowerCase();
+            const hb = IT.first(c.header, 'browseEndpoint');
+            const isAlb = /^album/.test(t), isSgl = /^single/.test(t);
+            if (isAlb || isSgl) {
+                const out = isAlb ? albums : singles;
+                if (hb && /^MPAD/.test(hb.browseId)) { if (isAlb) albumsMore = { browseId: hb.browseId, params: hb.params }; else singlesMore = { browseId: hb.browseId, params: hb.params }; }
+                (c.contents || []).forEach((x) => { const r = itRelease(x.musicTwoRowItemRenderer, name); if (r) out.push(r); });
+                return;
+            }
             (c.contents || []).forEach((x) => {
                 const r = x.musicTwoRowItemRenderer; if (!r) return;
                 const th = (IT.first(r.thumbnailRenderer, 'thumbnails') || []).slice(-1)[0];
@@ -368,7 +382,23 @@ const Catalog = (() => {
                 } else if (be && /^VL/.test(be.browseId)) playlists.push({ type: 'playlist', id: be.browseId.slice(2), name: IT.text(r.title), owner: name, image: IT.https(th && th.url), image_lg: IT.https(th && th.url) });
             });
         });
-        return { artist: a, top, related, playlists };
+        return { artist: a, top, related, playlists, albums, singles, songsId, albumsMore, singlesMore };
+    }
+    // an album / single tile on an artist page → a playlist Darcam can open ("OLAK5uy_…")
+    function itRelease(r, artistName) {
+        if (!r) return null;
+        const pid = IT.first(r.thumbnailOverlay, 'playlistId') || IT.first(r.menu, 'playlistId');
+        if (!pid) return null;
+        const th = (IT.first(r.thumbnailRenderer, 'thumbnails') || []).slice(-1)[0];
+        const sub = IT.text(r.subtitle);
+        const year = (sub.match(/\b(19|20)\d\d\b/) || [''])[0];
+        return { type: 'playlist', id: pid, name: IT.text(r.title), owner: sub || artistName, year: +year || 0, image: IT.https(th && th.url), image_lg: IT.https(th && th.url) };
+    }
+    // every album or every single of an artist (the "Albums" / "Singles" pages behind "See all")
+    async function itReleases(more) {
+        const j = await itGet('music', 'browse', { browseId: more.browseId, params: more.params }, 24 * H);
+        const seen = new Set();
+        return IT.all(j, 'musicTwoRowItemRenderer').map((r) => itRelease(r, '')).filter((x) => x && !seen.has(x.id) && seen.add(x.id));
     }
     // Artists that show up next to the seeds in YouTube Music radio
     async function itRelatedArtists(seeds, exclude) {
@@ -594,6 +624,9 @@ const Catalog = (() => {
         },
 
         async playlist(playlistId, { max = 100 } = {}) { return itPlaylist(playlistId, { max }); },
+        // all songs of an artist (the list behind "Top songs"), and all albums / singles
+        async artistSongs(songsId) { return songsId ? (await itPlaylist(songsId, { max: 500 })).tracks : []; },
+        async artistReleases(more) { return more ? itReleases(more) : []; },
 
         // Same vibe: YouTube Music radio of the seeds, mixed together
         async vibe(seeds, { limit = 30 } = {}) {

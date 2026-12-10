@@ -2,7 +2,7 @@
    car mode, Bahasa Melayu, story pictures, and playlist clean-up (duplicates, merge, smart playlists). */
 'use strict';
 
-const APP_VERSION = '3.1.4';
+const APP_VERSION = '3.1.5';
 const isCap = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const capPlugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland) || null;
 async function getText(url) {
@@ -260,7 +260,7 @@ const I18n = (() => {
         'Moods': 'Mood', 'Genres': 'Genre', 'Daily Mix': 'Daily Mix', 'Release Radar': 'Release Radar', 'On Repeat': 'Selalu diulang',
         'NEW THIS WEEK': 'BARU MINGGU INI', 'LAST 30 DAYS': '30 HARI LEPAS', 'Recent searches': 'Carian terkini', 'Top result': 'Hasil teratas',
         'Songs': 'Lagu', 'Artists': 'Artis', 'Playlists': 'Playlist', 'Videos': 'Video', 'Albums & playlists': 'Album & playlist', 'Popular': 'Popular',
-        'More songs': 'Lagi lagu', 'Fans also like': 'Peminat juga suka', 'Artist': 'Artis', 'Playlist': 'Playlist', 'Liked Songs': 'Lagu yang disukai',
+        'More songs': 'Lagi lagu', 'Albums': 'Album', 'Singles & EPs': 'Single & EP', 'Fans also like': 'Peminat juga suka', 'Artist': 'Artis', 'Playlist': 'Playlist', 'Liked Songs': 'Lagu yang disukai',
         'Songs, artists or lyrics…': 'Lagu, artis atau lirik…', 'Search songs': 'Cari lagu', 'Search lyrics': 'Cari ikut lirik',
         'No results. Try a different spelling.': 'Tiada hasil. Cuba ejaan lain.', 'Try a different spelling or fewer words.': 'Cuba ejaan lain atau kurangkan perkataan.',
         // player

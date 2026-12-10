@@ -338,6 +338,9 @@ const Pages = (() => {
         const vids = d.top.filter((t) => t.kind === 'video');
         const popular = d.top.slice(0, 10);
         const src = { type: 'artist', id: a.id, name: a.name };
+        const relRow = (title, items, more) => items.length ? UI.section(title, `<div class="hrow">${items.map((x) => UI.playlistTile({ ...x, owner: x.owner || (x.year ? String(x.year) : '') })).join('')}</div>`) : '';
+        let allSongs = null;   // every song of the artist, loaded in the background for Play / Shuffle
+        const playPool = () => (allSongs && allSongs.length > d.top.length ? allSongs : d.top);
         render(`<div class="page artist">
             <header class="hero artist-hero" ${a.banner ? `style="--banner:url('${esc(a.banner)}')"` : `style="--banner:url('${esc(a.image)}')"`}>
                 <div class="hero-inner">
@@ -356,16 +359,18 @@ const Pages = (() => {
                 <button class="btn follow-btn ${Follow.is(a.name) ? 'on' : ''}" data-pact="follow">${Follow.is(a.name) ? 'Following' : 'Follow'}</button>
             </div>
             <div id="secLatest"></div>
-            ${UI.section('Popular', UI.trackList(popular, src, { cls: 'compact' }))}
+            ${UI.section('Popular', UI.trackList(popular, src, { cls: 'compact' }), d.songsId ? '#/list/' + encodeURIComponent(d.songsId) : '')}
             ${vids.length ? UI.section('Videos', UI.tileRow(vids, { ...src, videoAuto: true }, { video: true })) : ''}
             ${songs.length > 10 ? UI.section('More songs', UI.tileRow(songs.slice(10), src)) : ''}
-            ${d.playlists.length ? UI.section('Albums & playlists', `<div class="hrow">${d.playlists.map(UI.playlistTile).join('')}</div>`) : ''}
+            <div id="secAlbums">${relRow('Albums', d.albums || [], d.albumsMore)}</div>
+            <div id="secSingles">${relRow('Singles & EPs', d.singles || [], d.singlesMore)}</div>
+            ${d.playlists.length ? UI.section('Playlists', `<div class="hrow">${d.playlists.map(UI.playlistTile).join('')}</div>`) : ''}
             <div id="secFans">${UI.section('Fans also like', UI.skeletonRow(6))}</div>
         </div>`);
         view().querySelector('.actions').addEventListener('click', (e) => {
             const b = e.target.closest('[data-pact]'); if (!b) return;
-            if (b.dataset.pact === 'play') Player.playList(d.top, 0, src);
-            if (b.dataset.pact === 'shuffle') Player.playList(shuffleArr(d.top), 0, src);
+            if (b.dataset.pact === 'play') { const pool = playPool(); const first = d.top.filter((t) => t.kind === 'song').slice(0, 10); const ids = new Set(first.map((t) => t.id)); Player.playList(allSongs ? first.concat(pool.filter((t) => !ids.has(t.id))) : d.top, 0, src); }
+            if (b.dataset.pact === 'shuffle') Player.playList(shuffleArr(playPool().slice()), 0, src);
             if (b.dataset.pact === 'radio') UI.startRadio(d.top[0]);
             if (b.dataset.pact === 'follow') {
                 const on = Follow.toggle({ name: a.name, id: a.id, image: a.image });
@@ -375,6 +380,17 @@ const Pages = (() => {
             }
         });
         if (Follow.is(a.name)) Follow.markSeen(a.name);
+        if (d.songsId) Catalog.artistSongs(d.songsId).then((tr) => {
+            if (!alive(tok) || !tr.length) return;
+            allSongs = tr;
+        }).catch(() => {});
+        [['#secAlbums', 'Albums', d.albumsMore, d.albums], ['#secSingles', 'Singles & EPs', d.singlesMore, d.singles]].forEach(([sel, title, more, had]) => {
+            if (!more) return;
+            Catalog.artistReleases(more).then((all) => {
+                if (!alive(tok) || all.length <= (had || []).length) return;
+                fill(sel, relRow(title, all.sort((x, y) => (y.year || 0) - (x.year || 0)), null));
+            }).catch(() => {});
+        });
         Catalog.newFrom(a.name).then((news) => {
             if (!alive(tok) || !news.length) return;
             const t = news[0], fresh = t.ago && t.ago < 30 * 86400;
@@ -400,7 +416,7 @@ const Pages = (() => {
     async function list(r, tok) {
         setTitle('');
         render(`<div class="page"><div class="hero sk"><div class="hero-inner"><div class="hero-art"></div><div class="hero-text"><div class="sk-line"></div></div></div></div>${UI.skeletonList(8)}</div>`);
-        const d = await Catalog.playlist(r.id);
+        const d = await Catalog.playlist(r.id, { max: 500 });
         if (!alive(tok)) return;
         const total = d.tracks.reduce((s, t) => s + (t.duration_ms || 0), 0) / 1000;
         const src = { type: 'list', id: r.id, name: d.info.name };

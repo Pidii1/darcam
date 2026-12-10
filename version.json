@@ -1,6 +1,8 @@
 {
-  "version": "3.1.4",
+  "version": "3.1.5",
   "notes": [
+    "Artist pages now show all of the singer's songs (tap Show all next to Popular), every album and every single & EP",
+    "Play and Shuffle on an artist page now use all of their songs, not just the top few",
     "Phone back button now goes to the previous page (and closes menus and pop-ups) instead of leaving the app. On Home it puts Darcam in the background so your music keeps playing",
     "Fixed: opening a playlist from Search showed \"pid is not defined\" instead of the songs",
     "Home: all your mixes are now in one row, Mixed for you, right under the songs you played last",
@@ -10,7 +12,7 @@
     "Blend: one playlist from your taste and a friend's, with a taste match score (Friends \u2192 \u22ef \u2192 Blend)",
     "Discover Weekly: songs you haven't played yet, picked from what you love, new every Monday"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.1.4/Darcam-3_1_4.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.1.5/Darcam-3_1_5.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }
