@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Darcam Island</title>
+<script>if (/[?&]preview=1/.test(location.search)) document.documentElement.style.colorScheme = 'dark';</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <style>
 /* Darcam Dynamic Island — hangs from the top edge of the screen (Windows desktop / phone).
@@ -164,6 +165,68 @@ body.android .lyrs > div { font-size: 15px; }
 body.android .lyrs > div.cur { -webkit-line-clamp: 3; }
 body.android .dots { bottom: 6px; }
 button svg, button * { pointer-events: none; }
+
+/* ================= Island styles (Settings → Dynamic Island → Style) ================= */
+body[data-motion="calm"] { --spring: cubic-bezier(.2, .8, .2, 1); }
+body[data-op="90"] .island { opacity: .92; } body[data-op="80"] .island { opacity: .82; }
+
+/* shape (Windows): notch hangs from the top edge, pill floats under it, compact is a small notch */
+body:not(.android)[data-shape="pill"] .stage { top: 8px; }
+body:not(.android)[data-shape="pill"] .island { border-radius: calc(var(--h) / 2); box-shadow: 0 10px 26px rgba(0, 0, 0, .4); }
+body:not(.android)[data-shape="pill"] .island.open { border-radius: 30px; }
+body:not(.android)[data-shape="pill"] .island::before, body:not(.android)[data-shape="pill"] .island::after { display: none; }
+body:not(.android)[data-shape="compact"] .island:not(.open):not(.idle) { --w: 128px; }
+body[data-shape="compact"] .island:not(.open) .mini-line, body[data-show="off"] .island:not(.open) .mini-line { opacity: 0; }
+body[data-shape="compact"] .island:not(.open) .mini, body[data-show="off"] .island:not(.open) .mini { justify-content: space-between; }
+
+/* background */
+body[data-bg="cover"] .island, body[data-bg="blur"] .island { --isl-bg: rgb(var(--tint)); }
+body[data-bg="pink"] .island, body[data-bg="pink"] .island.open.p2 { --isl-bg: #4d0b22; }
+body[data-bg="pink"] .clip::before, body[data-bg="pink"] .island.p2.open .clip::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 160% at 0% 0%, rgba(255, 45, 135, .55), transparent 60%), radial-gradient(120% 160% at 100% 100%, rgba(229, 36, 59, .45), transparent 60%); }
+body[data-bg="glass"] .island, body[data-bg="glass"] .island.open.p2 { --isl-bg: rgba(30, 12, 19, .66); }
+body[data-bg="glass"] .clip { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .22); }
+body[data-bg="glass"] .clip::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .14), transparent 45%); }
+body[data-bg="blur"] .clip::after { content: ''; position: absolute; inset: -30px; z-index: -1; background: var(--cv) center/cover; filter: blur(22px) saturate(1.3) brightness(.55); }
+.clip { isolation: isolate; }
+body[data-bg="blur"] .island.p2.open .clip::before { display: none; }
+
+/* glowing rim */
+body[data-glow="pink"] .island { box-shadow: 0 0 0 1px rgba(255, 90, 162, .55), 0 0 24px rgba(255, 45, 135, .5), 0 14px 34px rgba(0, 0, 0, .45); }
+body[data-glow="cover"] .island { box-shadow: 0 0 0 1px rgba(var(--tintL), .6), 0 0 24px rgba(var(--tintL), .55), 0 14px 34px rgba(0, 0, 0, .45); }
+
+/* cover shape */
+body[data-art="round"] .art, body[data-art="vinyl"] .art { border-radius: 50% !important; }
+body[data-art="vinyl"] .art { position: relative; box-shadow: 0 0 0 2px #111, 0 6px 16px rgba(0, 0, 0, .35); }
+body[data-art="vinyl"] .art::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #111 0 9%, transparent 10% 34%, rgba(0, 0, 0, .25) 35% 36%, transparent 37% 60%, rgba(0, 0, 0, .22) 61% 62%, transparent 63%); }
+body[data-art="vinyl"] .playing .art { animation: spin 6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* progress while collapsed */
+.mprog { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2.5px; border-radius: 2px; background: rgba(255, 255, 255, .18); overflow: hidden; display: none; }
+.mprog i { display: block; height: 100%; width: var(--pc, 0%); background: linear-gradient(90deg, #ff2d87, #e5243b); transition: width .25s linear; }
+body[data-prog="line"] .island:not(.open):not(.idle) .mprog { display: block; }
+body[data-prog="ring"] .mini .art { box-shadow: 0 0 0 2px rgba(0, 0, 0, .6), 0 0 0 4px transparent; outline: 2px solid transparent; }
+body[data-prog="ring"] .mini .art { -webkit-mask: none; position: relative; }
+body[data-prog="ring"] .mini .art::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; z-index: -1; background: conic-gradient(#ff2d87 var(--pc, 0%), rgba(255, 255, 255, .18) 0); }
+body[data-prog="ring"] .mini .art { isolation: auto; }
+body[data-prog="ring"] .mini { gap: 12px; padding-left: 13px; }
+
+/* visualizer */
+body[data-viz="off"] .eqi { visibility: hidden; }
+body[data-viz="wave"] .eqi i { transform-origin: center; border-radius: 3px; }
+body[data-viz="wave"] .eqi { align-items: center; }
+body[data-viz="wave"].x .eqi i { transform: scaleY(.35); }
+body[data-viz="wave"] .playing .eqi i { animation: wave 1.1s ease-in-out infinite; }
+body[data-viz="wave"] .playing .eqi i:nth-child(2) { animation-delay: -.25s; } body[data-viz="wave"] .playing .eqi i:nth-child(3) { animation-delay: -.5s; } body[data-viz="wave"] .playing .eqi i:nth-child(4) { animation-delay: -.75s; }
+@keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+body[data-viz="dots"] .eqi { align-items: center; gap: 3px; }
+body[data-viz="dots"] .eqi i { width: 4px !important; height: 4px !important; border-radius: 50%; transform: none; }
+body[data-viz="dots"] .playing .eqi i { animation: dot 1s ease-in-out infinite; }
+body[data-viz="dots"] .playing .eqi i:nth-child(2) { animation-delay: -.2s; } body[data-viz="dots"] .playing .eqi i:nth-child(3) { animation-delay: -.4s; } body[data-viz="dots"] .playing .eqi i:nth-child(4) { animation-delay: -.6s; }
+@keyframes dot { 0%, 100% { transform: translateY(3px); opacity: .5; } 50% { transform: translateY(-3px); opacity: 1; } }
+body[data-viz="pink"] .eqi i { background: linear-gradient(#ff5aa2, #e5243b); }
+
+@media (prefers-reduced-motion: reduce) { .art, .eqi i { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -174,6 +237,7 @@ button svg, button * { pointer-events: none; }
         <div class="art" data-art></div>
         <div class="mini-line" id="miniLine"></div>
         <div class="eqi"><i></i><i></i><i></i><i></i></div>
+        <div class="mprog"><i></i></div>
         <div class="idle-mark"><svg viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4F93"/><stop offset="1" stop-color="#E5243B"/></linearGradient></defs><path d="M150 128 H262 A128 128 0 0 1 262 384 H150 Z" fill="url(#lg)"/><rect x="225" y="224" width="26" height="64" rx="13"/><rect x="263" y="194" width="26" height="124" rx="13"/><rect x="301" y="212" width="26" height="88" rx="13"/></svg><b>darcam</b></div>
       </div>
 
@@ -284,11 +348,23 @@ button svg, button * { pointer-events: none; }
         // cancelled taps on Android (buttons didn't respond) and kept it from shrinking
         try {
             if (window.darcamIsland && window.darcamIsland.resize) {
-                const o = { open: !!open, page, idle: !S.has, hidden };
+                const o = { open: !!open, page, idle: !S.has, hidden, pos: ST.pos || 'center', shape: ST.shape || 'notch' };
                 const key = JSON.stringify(o);
                 if (key !== lastResize) { lastResize = key; window.darcamIsland.resize(isJava ? key : o); }
             }
         } catch (e) {}
+    }
+
+
+    // ---------- style (from Settings → Dynamic Island → Style) ----------
+    let ST = {}, stKey = '', pausedAt = 0, popT = 0;
+    const DEF = { shape: 'notch', bg: 'black', art: 'square', viz: 'bars', prog: 'off', show: 'lyric', glow: 'off', motion: 'bouncy', op: '100', pos: 'center', open: 'hover', pop: true, hide: '0' };
+    function applyStyle(st) {
+        const k = JSON.stringify(st || {});
+        if (k === stKey) return; stKey = k;
+        ST = { ...DEF, ...(st || {}) };
+        ['shape', 'bg', 'art', 'viz', 'prog', 'show', 'glow', 'motion', 'op'].forEach((n) => (document.body.dataset[n] = ST[n]));
+        lastResize = '';
     }
 
     function setTint(t) {
@@ -298,16 +374,27 @@ button svg, button * { pointer-events: none; }
         const max = Math.max(r, g, b) || 1, k = 105 / max;
         r = Math.round(r * k * .78); g = Math.round(g * k * .78); b = Math.round(b * k * .78);
         isl.style.setProperty('--tint', `${r}, ${g}, ${b}`);
+        const L = Math.max(r, g, b) || 1, q = 255 / L; isl.style.setProperty('--tintL', `${Math.round(r * q)}, ${Math.round(g * q)}, ${Math.round(b * q)}`);
     }
 
     function render(s) {
         const prev = S; S = s || { has: false };
+        applyStyle(S.st);
+        // pause for a while → tuck the island away; play again → back
+        if (S.has && !S.playing) { if (!pausedAt) pausedAt = Date.now(); if (+ST.hide && !hidden && !hover && !pinned && Date.now() - pausedAt > +ST.hide * 60000) hidden = true; }
+        else { pausedAt = 0; if (hidden && S.playing && +ST.hide) hidden = false; }
         layout();
         if (!S.has) return;
         if (S.id !== lastId) {
             lastId = S.id;
             $$('[data-art]').forEach((a) => (a.style.backgroundImage = S.cover ? `url("${S.cover}")` : ''));
             setTint(S.tint);
+            isl.style.setProperty('--cv', S.cover ? `url("${S.cover}")` : 'none');
+            // new song: open for a moment so you see what's playing
+            if (prev && prev.has && prev.id && ST.pop && S.playing && !hover && !pinned && !hidden) {
+                clearTimeout(popT); pinned = 'pop'; layout();
+                popT = setTimeout(() => { if (pinned === 'pop') { pinned = false; layout(); } }, 3500);
+            }
         }
         $$('[data-title]').forEach((e) => (e.textContent = S.title));
         $$('[data-artist]').forEach((e) => (e.textContent = S.artist));
@@ -317,15 +404,16 @@ button svg, button * { pointer-events: none; }
         $$('[data-c="like"]').forEach((b) => { b.classList.toggle('on', !!S.liked); const k = S.liked ? 'heartOn' : 'heart'; if (b.dataset.icon !== k) { b.dataset.icon = k; b.innerHTML = I[k]; } });
         const pct = S.duration ? Math.min(100, (S.position / S.duration) * 100) : 0;
         $$('[data-fill]').forEach((f) => (f.style.width = pct + '%'));
+        isl.style.setProperty('--pc', pct + '%');
         $$('[data-cur]').forEach((e) => (e.textContent = fmt(S.position)));
         $$('[data-left]').forEach((e) => (e.textContent = '-' + fmt((S.duration || 0) - (S.position || 0))));
 
         const ly = (S.lyric || '').trim();
-        const key = S.id + '|' + ly;
+        const key = S.id + '|' + ly + '|' + ST.show;
         if (key !== lastLine) {
             lastLine = key;
             // collapsed + page 1 line
-            $('#miniLine').textContent = ly && ly !== '♪' ? ly : S.title;
+            $('#miniLine').textContent = ST.show === 'title' ? (S.title + (S.artist ? ' · ' + S.artist : '')) : (ly && ly !== '♪' ? ly : S.title);
             const k = $('#kline');
             k.classList.add('swap');
             // instrumental parts (intro, solos) only show a note, never the coming line
@@ -375,8 +463,8 @@ button svg, button * { pointer-events: none; }
     // which opened the island under the finger and pressed play/pause — so phones use taps only.
     let leaveT;
     if (!isJava) {
-        isl.addEventListener('mouseenter', () => { clearTimeout(leaveT); hover = true; layout(); });
-        isl.addEventListener('mouseleave', () => { clearTimeout(leaveT); leaveT = setTimeout(() => { hover = false; layout(); }, 380); });
+        isl.addEventListener('mouseenter', () => { clearTimeout(leaveT); if (ST.open === 'click') return; hover = true; layout(); });
+        isl.addEventListener('mouseleave', () => { clearTimeout(leaveT); leaveT = setTimeout(() => { hover = false; if (pinned === 'pop') pinned = false; layout(); }, ST.open === 'click' ? 0 : 380); });
     }
     isl.addEventListener('click', (e) => {
         // the tap that opened the island must not also press the button that appears under the finger
@@ -416,7 +504,7 @@ button svg, button * { pointer-events: none; }
 
     // data in: Electron preload, Android bridge, or postMessage (preview)
     try { window.darcamIsland && window.darcamIsland.onState && window.darcamIsland.onState(render); } catch (e) {}
-    window.addEventListener('message', (e) => { if (e.data && e.data.darcamState) render(e.data.darcamState); });
+    window.addEventListener('message', (e) => { if (!e.data) return; if (e.data.darcamState) render(e.data.darcamState); if (e.data.darcamSet) window.DarcamIslandSet(e.data.darcamSet); });
     window.DarcamIslandRender = render;
     window.DarcamIslandSet = (o) => { if (o.hover != null) hover = o.hover; if (o.pinned != null) pinned = o.pinned; if (o.page) page = o.page; if (o.hidden != null) hidden = o.hidden; layout(); };
     render({ has: false });

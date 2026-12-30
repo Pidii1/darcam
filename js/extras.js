@@ -282,93 +282,190 @@ const LyricCard = (() => {
         if (cur) lines.push(cur);
         return lines;
     }
-    const THEMES = {
-        cover: { name: 'Cover' }, dark: { name: 'Dark', bg: ['#141416', '#050505'] },
-        pink: { name: 'Pink', bg: ['#ff4f93', '#e5243b'] }, cream: { name: 'Light', bg: ['#f6efe6', '#e9ddcf'], ink: '#1b1b1b' },
+    const RATIOS = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920], '16:9': [1920, 1080] };
+    const BGS = { blur: 'Blur', glass: 'Glass', plain: 'Plain', gradient: 'Gradient', pink: 'Pink', light: 'Light' };
+    const FONTS = {
+        sans: { name: 'Sans', f: 'Inter, "Segoe UI", system-ui, sans-serif', w: 800 },
+        serif: { name: 'Serif', f: 'Georgia, "Times New Roman", serif', w: 700 },
+        round: { name: 'Round', f: '"Trebuchet MS", "Nunito", system-ui, sans-serif', w: 700 },
+        mono: { name: 'Mono', f: '"Courier New", ui-monospace, monospace', w: 700 },
+        hand: { name: 'Hand', f: '"Comic Sans MS", "Segoe Print", cursive', w: 700 },
     };
-    async function render(t, lines, theme = 'cover') {
-        const W = 1080, H = 1350;
-        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-        const x = cv.getContext('2d');
-        const th = THEMES[theme] || THEMES.cover;
-        const img = await loadImg(T.coverLg(t)) || await loadImg(T.cover(t));
-        const ink = th.ink || '#fff';
-        // background
-        if (theme === 'cover' && img) {
-            x.filter = 'blur(60px) saturate(1.3)';
-            const s = Math.max(W / img.width, H / img.height) * 1.25;
-            x.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
-            x.filter = 'none';
-            const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,.25)'); g.addColorStop(1, 'rgba(0,0,0,.6)');
-            x.fillStyle = g; x.fillRect(0, 0, W, H);
-        } else {
-            const bg = th.bg || ['#141416', '#050505'];
-            const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]);
-            x.fillStyle = g; x.fillRect(0, 0, W, H);
-        }
-        // song header
-        const pad = 96;
-        if (img) {
-            const sz = 150, r = 22;
-            x.save(); x.beginPath(); x.roundRect(pad, pad, sz, sz, r); x.clip();
-            const s = Math.max(sz / img.width, sz / img.height);
-            x.drawImage(img, pad + (sz - img.width * s) / 2, pad + (sz - img.height * s) / 2, img.width * s, img.height * s);
-            x.restore();
-        }
-        const tx = img ? pad + 150 + 36 : pad;
-        x.fillStyle = ink; x.textBaseline = 'top';
-        x.font = '800 50px Inter, "Segoe UI", system-ui, sans-serif';
-        const title = wrap(x, T.title(t), W - tx - pad)[0];
-        x.fillText(title, tx, pad + 28);
-        x.globalAlpha = .7; x.font = '600 38px Inter, "Segoe UI", system-ui, sans-serif';
-        x.fillText(wrap(x, T.artist(t), W - tx - pad)[0] || '', tx, pad + 92);
-        x.globalAlpha = 1;
-        // lyric lines, as big as they fit
-        const text = lines.join('\n');
-        let size = 84, all;
-        for (; size >= 44; size -= 4) {
-            x.font = `800 ${size}px Inter, "Segoe UI", system-ui, sans-serif`;
-            all = []; text.split('\n').forEach((l) => all.push(...wrap(x, l, W - pad * 2)));
-            if (all.length * size * 1.22 < H - 560) break;
-        }
-        const lh = size * 1.22, top = 360 + Math.max(0, (H - 560 - all.length * lh) / 2);
-        all.forEach((l, i) => x.fillText(l, pad, top + i * lh));
-        // footer
-        x.globalAlpha = .85; x.font = '800 40px Inter, "Segoe UI", system-ui, sans-serif';
-        x.fillText('darcam', pad, H - pad - 40);
-        const w = x.measureText('darcam').width;
-        x.fillStyle = theme === 'pink' ? '#fff' : '#e5243b'; x.fillText('.', pad + w + 2, H - pad - 40);
-        x.globalAlpha = 1;
-        return cv;
+    const STYLES = { focus: 'Focus', lyrics: 'Lyrics', card: 'Player card' };
+    // colours taken from the cover
+    function colours(img) {
+        if (!img) return ['#ff2d87', '#e5243b', '#1a0a10'];
+        const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
+        const d = x.getImageData(0, 0, 24, 24).data, px = [];
+        for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); px.push({ r, g, b, s: mx ? (mx - mn) / mx : 0, v: mx }); }
+        px.sort((p, q) => q.s * q.v - p.s * p.v);
+        const hex = (p, k = 1) => '#' + [p.r, p.g, p.b].map((v) => Math.round(Math.min(255, v * k)).toString(16).padStart(2, '0')).join('');
+        const a = px[0], b = px.find((p) => Math.abs(p.r - a.r) + Math.abs(p.g - a.g) + Math.abs(p.b - a.b) > 120) || px[Math.floor(px.length / 3)];
+        return [hex(a), hex(b), hex(a, 0.18)];
     }
-    async function share(cv, t) {
-        const name = ('darcam-' + T.title(t)).replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').slice(0, 60) + '.png';
-        const data = cv.toDataURL('image/png');
+    // draw one frame. k = 0..1 how far the video is (1 = the still picture)
+    function draw(x, W, H, o, k) {
+        const { t, img, lines, bg, font, style, col } = o;
+        const F = FONTS[font] || FONTS.sans, ff = (wt, px) => `${wt} ${px}px ${F.f}`;
+        const light = bg === 'light', ink = light ? '#1b1b1b' : '#fff';
+        const zoom = 1.25 + 0.08 * Math.sin(k * Math.PI);
+        // ---- background ----
+        x.save();
+        if ((bg === 'blur' || bg === 'glass') && img) {
+            x.filter = 'blur(60px) saturate(1.3)';
+            const sc = Math.max(W / img.width, H / img.height) * zoom;
+            x.drawImage(img, (W - img.width * sc) / 2, (H - img.height * sc) / 2, img.width * sc, img.height * sc);
+            x.filter = 'none';
+            const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        } else if (bg === 'gradient') {
+            const ang = k * 0.6, g = x.createLinearGradient(W * (0.5 - Math.cos(ang) * 0.7), 0, W * (0.5 + Math.cos(ang) * 0.7), H);
+            g.addColorStop(0, col[0]); g.addColorStop(0.55, col[1]); g.addColorStop(1, col[2]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+            x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, W, H);
+        } else {
+            const c = bg === 'pink' ? ['#ff4f93', '#e5243b'] : bg === 'light' ? ['#f6efe6', '#e9ddcf'] : [col[2], '#050505'];
+            const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        }
+        x.restore();
+        const U = Math.min(W, H) / 1080, pad = 96 * U, wide = W > H;
+        // a frosted panel for Glass
+        let box = { x: pad, y: pad, w: W - pad * 2, h: H - pad * 2 };
+        if (bg === 'glass') {
+            const m = 60 * U; box = { x: m, y: m, w: W - m * 2, h: H - m * 2 };
+            x.save(); x.fillStyle = 'rgba(255,255,255,.14)'; x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 2 * U;
+            x.beginPath(); x.roundRect(box.x, box.y, box.w, box.h, 48 * U); x.fill(); x.stroke(); x.restore();
+            box = { x: box.x + 50 * U, y: box.y + 50 * U, w: box.w - 100 * U, h: box.h - 100 * U };
+        }
+        const cover = (X, Y, sz, r) => { if (!img) { x.fillStyle = col[0]; x.beginPath(); x.roundRect(X, Y, sz, sz, r); x.fill(); return; } x.save(); x.beginPath(); x.roundRect(X, Y, sz, sz, r); x.clip(); const sc = Math.max(sz / img.width, sz / img.height); x.drawImage(img, X + (sz - img.width * sc) / 2, Y + (sz - img.height * sc) / 2, img.width * sc, img.height * sc); x.restore(); };
+        x.fillStyle = ink; x.textBaseline = 'top';
+        // lyric lines appear one by one in the video
+        const n = lines.length, shown = (i) => (k >= 1 ? 1 : Math.max(0, Math.min(1, (k * (n + 0.6) - i) * 1.6)));
+        const lyricBlock = (X, Y, w, h, maxSize, align) => {
+            const text = lines.join('\n'); let size = maxSize, all = [], idx = [];
+            for (; size >= 34 * U; size -= 4 * U) { x.font = ff(F.w, size); all = []; idx = []; text.split('\n').forEach((l, i) => wrap(x, l, w).forEach((p) => { all.push(p); idx.push(i); })); if (all.length * size * 1.24 < h) break; }
+            const lh = size * 1.24, top = Y + Math.max(0, (h - all.length * lh) / 2);
+            x.textAlign = align;
+            all.forEach((l, j) => { const a = shown(idx[j]); if (!a) return; x.save(); x.globalAlpha = a; x.translate(0, (1 - a) * 30 * U); x.fillText(l, align === 'center' ? X + w / 2 : X, top + j * lh); x.restore(); });
+            x.textAlign = 'left';
+        };
+        const brand = (X, Y, sz) => { x.save(); x.globalAlpha = 0.85; x.font = ff(800, sz); x.fillStyle = ink; x.fillText('darcam', X, Y); const w = x.measureText('darcam').width; x.fillStyle = bg === 'pink' ? '#fff' : '#e5243b'; x.fillText('.', X + w + 2, Y); x.restore(); };
+        if (style === 'focus') {
+            lyricBlock(box.x, box.y, box.w, box.h - 110 * U, (wide ? 92 : H > W * 1.4 ? 124 : 104) * U, 'center');
+            x.globalAlpha = 0.75; x.font = ff(600, 34 * U); x.textAlign = 'center';
+            x.fillText(`${T.title(t)} · ${T.artist(t)}`.slice(0, 70), box.x + box.w / 2, box.y + box.h - 70 * U); x.textAlign = 'left'; x.globalAlpha = 1;
+            return;
+        }
+        if (style === 'card') {
+            // a music player card with the lyrics on it
+            const cw = Math.min(box.w, wide ? 1500 * U : 900 * U), ch = wide ? Math.min(box.h, 760 * U) : Math.min(box.h, 1200 * U), cx = (W - cw) / 2, cy = (H - ch) / 2;
+            x.save(); x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 60 * U; x.fillStyle = light ? 'rgba(255,255,255,.85)' : 'rgba(18,10,14,.72)'; x.beginPath(); x.roundRect(cx, cy, cw, ch, 44 * U); x.fill(); x.restore();
+            const ip = 50 * U;
+            if (wide) {
+                const sz = ch - ip * 2; cover(cx + ip, cy + ip, sz, 28 * U);
+                const tx = cx + ip * 2 + sz, tw = cw - sz - ip * 3;
+                x.fillStyle = ink; x.font = ff(800, 44 * U); x.fillText(wrap(x, T.title(t), tw)[0] || '', tx, cy + ip);
+                x.globalAlpha = 0.7; x.font = ff(600, 32 * U); x.fillText(wrap(x, T.artist(t), tw)[0] || '', tx, cy + ip + 58 * U); x.globalAlpha = 1;
+                lyricBlock(tx, cy + ip + 120 * U, tw, ch - ip * 2 - 240 * U, 60 * U, 'left');
+                bar(tx, cy + ch - ip - 70 * U, tw);
+            } else {
+                const sz = cw - ip * 2, csz = Math.min(sz, ch * 0.42); cover(cx + (cw - csz) / 2, cy + ip, csz, 28 * U);
+                let y = cy + ip + csz + 36 * U;
+                x.fillStyle = ink; x.font = ff(800, 46 * U); x.fillText(wrap(x, T.title(t), sz)[0] || '', cx + ip, y);
+                x.globalAlpha = 0.7; x.font = ff(600, 32 * U); x.fillText(wrap(x, T.artist(t), sz)[0] || '', cx + ip, y + 60 * U); x.globalAlpha = 1;
+                y += 130 * U; lyricBlock(cx + ip, y, sz, cy + ch - y - 190 * U, 56 * U, 'left');
+                bar(cx + ip, cy + ch - ip - 100 * U, sz);
+            }
+            function bar(X, Y, w) {
+                const p = 0.25 + 0.5 * k; x.fillStyle = light ? 'rgba(0,0,0,.15)' : 'rgba(255,255,255,.22)'; x.beginPath(); x.roundRect(X, Y, w, 8 * U, 4 * U); x.fill();
+                x.fillStyle = ink; x.beginPath(); x.roundRect(X, Y, w * p, 8 * U, 4 * U); x.fill(); x.beginPath(); x.arc(X + w * p, Y + 4 * U, 11 * U, 0, Math.PI * 2); x.fill();
+                const cy2 = Y + 64 * U, mid = X + w / 2, r = 30 * U;
+                x.beginPath(); x.arc(mid, cy2, r, 0, Math.PI * 2); x.fill();
+                x.fillStyle = light ? '#fff' : '#111'; x.fillRect(mid - 9 * U, cy2 - 12 * U, 6 * U, 24 * U); x.fillRect(mid + 3 * U, cy2 - 12 * U, 6 * U, 24 * U);
+                x.fillStyle = ink; [-1, 1].forEach((sd) => { const bx = mid + sd * 110 * U; x.beginPath(); x.moveTo(bx + sd * 14 * U, cy2); x.lineTo(bx - sd * 10 * U, cy2 - 14 * U); x.lineTo(bx - sd * 10 * U, cy2 + 14 * U); x.closePath(); x.fill(); x.fillRect(bx + sd * 14 * U - (sd > 0 ? 0 : 5 * U), cy2 - 14 * U, 5 * U, 28 * U); });
+            }
+            if (cy + ch + 80 * U < H) brand(cx + 20 * U, cy + ch + 30 * U, 34 * U);
+            return;
+        }
+        // Lyrics: song header on top, lines below
+        const hs = 150 * U; cover(box.x, box.y, hs, 22 * U);
+        const tx = box.x + hs + 36 * U, tw = box.x + box.w - tx;
+        x.fillStyle = ink; x.font = ff(800, 50 * U); x.fillText(wrap(x, T.title(t), tw)[0] || '', tx, box.y + 28 * U);
+        x.globalAlpha = 0.7; x.font = ff(600, 38 * U); x.fillText(wrap(x, T.artist(t), tw)[0] || '', tx, box.y + 92 * U); x.globalAlpha = 1;
+        lyricBlock(box.x, box.y + hs + 70 * U, box.w, box.h - hs - 180 * U, 84 * U, 'left');
+        brand(box.x, box.y + box.h - 40 * U, 40 * U);
+    }
+    async function prep(t, lines, opt) {
+        const img = await loadImg(T.coverLg(t)) || await loadImg(T.cover(t));
+        return { t, img, lines, col: colours(img), ...opt };
+    }
+    async function render(t, lines, opt = {}) {
+        const o = await prep(t, lines, { ratio: '4:5', bg: 'blur', font: 'sans', style: 'lyrics', ...opt });
+        const [W, H] = RATIOS[o.ratio] || RATIOS['4:5'];
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; draw(cv.getContext('2d'), W, H, o, 1); return cv;
+    }
+    // a short video: the lines come in one by one over a slowly moving background
+    async function video(t, lines, opt, secs, onProgress) {
+        if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error('This device can’t make videos');
+        const o = await prep(t, lines, opt);
+        const [W0, H0] = RATIOS[o.ratio] || RATIOS['4:5'], sc = 720 / Math.min(W0, H0), W = Math.round(W0 * sc / 2) * 2, H = Math.round(H0 * sc / 2) * 2;
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+        const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        const mime = types.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const rec = new MediaRecorder(cv.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 6e6 } : undefined);
+        const chunks = []; rec.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+        const done = new Promise((r) => (rec.onstop = r));
+        const ms = secs * 1000; let t0 = 0;
+        x.save(); x.scale(sc, sc); draw(x, W0, H0, o, 0); x.restore();
+        rec.start(250);
+        await new Promise((res) => { const step = (now) => { if (!t0) t0 = now; const p = Math.min(1, (now - t0) / ms); x.save(); x.scale(sc, sc); draw(x, W0, H0, o, Math.min(1, p / 0.75)); x.restore(); onProgress && onProgress(p); if (p < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+        rec.stop(); await done;
+        return new Blob(chunks, { type: (rec.mimeType || mime || 'video/webm').split(';')[0] });
+    }
+    const fname = (t, ext) => ('darcam-' + T.title(t)).replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').slice(0, 60) + '.' + ext;
+    async function blobB64(blob) { return new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); }); }
+    async function shareBlob(blob, t) {
+        const ext = blob.type === 'image/png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm', name = fname(t, ext);
         const cap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland;
-        if (cap && cap.shareImage) { try { await cap.shareImage({ data: data.split(',')[1], name }); return; } catch (e) {} }
+        if (cap && cap.shareImage) { try { await cap.shareImage({ data: await blobB64(blob), name, type: blob.type, title: 'Share lyrics' }); return; } catch (e) {} }
         try {
-            const blob = await (await fetch(data)).blob();
-            const file = new File([blob], name, { type: 'image/png' });
+            const file = new File([blob], name, { type: blob.type });
             if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: T.title(t) }); return; }
         } catch (e) { if (e && e.name === 'AbortError') return; }
-        const a = document.createElement('a'); a.href = data; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-        Bus.emit('toast', { msg: 'Picture saved', type: 'success' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        Bus.emit('toast', { msg: ext === 'png' ? 'Picture saved' : 'Video saved', type: 'success' });
     }
+    async function share(cv, t) { const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); return shareBlob(blob, t); }
     async function open(t, lines) {
-        let theme = 'cover', cv = null;
+        const st = Object.assign({ ratio: '4:5', bg: 'blur', font: 'sans', style: 'lyrics', secs: 10 }, Store.settings.lyricCard || {});
+        let cv = null, busy = false;
+        const row = (key, map) => `<div class="lc-row"><span>${{ ratio: 'Size', bg: 'Background', font: 'Font', style: 'Style', secs: 'Video' }[key]}</span><div class="lc-chips">${Object.entries(map).map(([k, v]) => `<button class="chip ${String(st[key]) === String(k) ? 'on' : ''}" data-k="${key}" data-v="${k}">${v}</button>`).join('')}</div></div>`;
         UI.modal(`<h3>Share lyrics</h3>
-            <div class="card-prev"><div class="card-sk">Making the picture…</div></div>
-            <div class="card-themes">${Object.entries(THEMES).map(([k, v]) => `<button class="chip ${k === theme ? 'on' : ''}" data-theme="${k}">${v.name}</button>`).join('')}</div>
-            <div class="modal-actions"><button class="btn ghost" data-close>Close</button><button class="btn primary" data-share>${ic('share')}<span>Share</span></button></div>`, (m, close) => {
-            const prev = m.querySelector('.card-prev');
-            const draw = async () => { cv = await render(t, lines, theme); cv.className = 'card-canvas'; prev.innerHTML = ''; prev.appendChild(cv); };
-            m.querySelectorAll('[data-theme]').forEach((b) => b.onclick = () => { theme = b.dataset.theme; m.querySelectorAll('[data-theme]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
+            <div class="lc-wrap"><div class="card-prev lc-prev"><div class="card-sk">Making the picture…</div></div>
+            <div class="lc-opts">${row('style', STYLES)}${row('ratio', Object.fromEntries(Object.keys(RATIOS).map((r) => [r, r])))}${row('bg', BGS)}${row('font', Object.fromEntries(Object.entries(FONTS).map(([k, v]) => [k, v.name])))}${row('secs', { 8: '8 s', 10: '10 s', 15: '15 s' })}
+            <p class="muted small lc-note">Video works for WhatsApp Status, Instagram Story and TikTok.</p></div></div>
+            <div class="modal-actions"><button class="btn ghost" data-close>Close</button><button class="btn ghost" data-vid>${ic('play')}<span>Share video</span></button><button class="btn primary" data-share>${ic('share')}<span>Share picture</span></button></div>`, (m) => {
+            const prev = m.querySelector('.lc-prev');
+            const drawIt = async () => {
+                const [W, H] = RATIOS[st.ratio]; prev.style.aspectRatio = `${W} / ${H}`; prev.classList.toggle('tall', H > W * 1.4);
+                cv = await render(t, lines, st); cv.className = 'card-canvas'; prev.innerHTML = ''; prev.appendChild(cv);
+            };
+            m.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+                const k = b.dataset.k; st[k] = k === 'secs' ? +b.dataset.v : b.dataset.v;
+                m.querySelectorAll(`[data-k="${k}"]`).forEach((x) => x.classList.toggle('on', x === b));
+                try { Store.setSetting('lyricCard', { ...st }); } catch (e) {}
+                if (k !== 'secs') drawIt();
+            });
             m.querySelector('[data-share]').onclick = () => { if (cv) share(cv, t); };
-            draw();
+            m.querySelector('[data-vid]').onclick = async (e) => {
+                if (busy) return; busy = true; const b = e.currentTarget, lab = b.querySelector('span');
+                try { const blob = await video(t, lines, st, st.secs, (p) => (lab.textContent = `Making video ${Math.round(p * 100)}%`)); lab.textContent = 'Share video'; await shareBlob(blob, t); }
+                catch (err) { Bus.emit('toast', { msg: err.message || 'Couldn’t make the video' }); lab.textContent = 'Share video'; }
+                busy = false;
+            };
+            drawIt();
         });
         document.querySelector('#modal .modal').classList.add('wide');
     }
-    return { open, render, share };
+    return { open, render, share, video };
 })();
 
 // =====================================================================
@@ -425,7 +522,7 @@ const Karaoke = (() => {
             if (b.dataset.k === 'close') close();
             if (b.dataset.k === 'toggle') Player.toggle();
         });
-        try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
+        if (!opts.relax) { try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {} }
         document.addEventListener('fullscreenchange', onFs);
         document.addEventListener('keydown', onKey, true);
         lastKey = '';
@@ -477,7 +574,81 @@ const Karaoke = (() => {
         const f = box.querySelector('.kara-fill');
         if (f) f.style.setProperty('--p', Math.round((L.progress || 0) * 100) + '%');
     }
-    return { open, close };
+    return { open, close, isOpen: () => !!el };
+})();
+
+// =====================================================================
+// Ambient: a calm full screen for a TV, a desk or a party. Moving colours from the cover,
+// the big cover, a clock and the current lyric line. Controls hide when you stop moving.
+// =====================================================================
+const Ambient = (() => {
+    let el = null, raf = 0, lastKey = '', idle = 0, cols = ['#ff2d87', '#e5243b', '#3a0d1d'], blobs = [];
+    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    function colours(src) {
+        const i = new Image(); i.crossOrigin = 'anonymous';
+        i.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, px = []; for (let k = 0; k < d.length; k += 4) { const r = d[k], g = d[k + 1], b = d[k + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); px.push([r, g, b, mx ? (mx - mn) / mx * mx : 0]); } px.sort((a, b) => b[3] - a[3]); const h = (p, f = 1) => `rgb(${Math.round(p[0] * f)},${Math.round(p[1] * f)},${Math.round(p[2] * f)})`; cols = [h(px[0]), h(px[Math.floor(px.length * 0.15)]), h(px[0], 0.25)]; } catch (e) {} };
+        i.src = src;
+    }
+    function open(opts = {}) {
+        const t = Player.current();
+        if (!t) { Bus.emit('toast', { msg: 'Play a song first' }); return; }
+        if (el) return;
+        el = document.createElement('div'); el.className = 'amb' + (opts.relax ? ' relax' : '');
+        el.innerHTML = `<canvas class="amb-cv"></canvas>
+            <div class="amb-clock"></div><div class="amb-date"></div>
+            <div class="amb-mid"><img class="amb-art" alt=""><div class="amb-meta"><b></b><span></span></div><div class="amb-line"></div></div>
+            <div class="amb-ui"><button class="amb-btn" data-a="close" aria-label="Exit ambient mode">${ic('x')}</button>
+                <div class="amb-ctl"><button class="amb-btn" data-a="prev" aria-label="Previous">${ic('prev')}</button><button class="amb-btn big" data-a="toggle" aria-label="Play or pause"></button><button class="amb-btn" data-a="next" aria-label="Next">${ic('next')}</button></div>
+                <div class="amb-bar"><i></i></div></div>`;
+        document.body.appendChild(el);
+        el.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-a]'); wake();
+            if (!b) return; const a = b.dataset.a;
+            if (a === 'close') close(); else if (a === 'toggle') Player.toggle(); else if (a === 'next') Player.next(); else if (a === 'prev') Player.prev();
+        });
+        el.addEventListener('pointermove', wake);
+        try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
+        document.addEventListener('fullscreenchange', onFs); document.addEventListener('keydown', onKey, true);
+        blobs = Array.from({ length: 5 }, (_, i) => ({ a: Math.random() * 6.3, s: 0.05 + Math.random() * 0.08, r: 0.35 + Math.random() * 0.3, c: i % 3, o: Math.random() * 6.3 }));
+        lastKey = ''; wake(); raf = requestAnimationFrame(frame);
+    }
+    function wake() { idle = performance.now(); if (el) el.classList.remove('calm'); }
+    function onFs() { if (!document.fullscreenElement && el) close(); }
+    function onKey(e) { if (!el) return; if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === ' ') { e.preventDefault(); Player.toggle(); wake(); } }
+    function close() {
+        cancelAnimationFrame(raf);
+        document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('keydown', onKey, true);
+        try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+        if (el) el.remove(); el = null;
+        Bus.emit('ambient-closed');
+    }
+    function frame(now) {
+        if (!el) return; raf = requestAnimationFrame(frame);
+        const t = Player.current(); if (!t) return close();
+        if (t.id !== lastKey) {
+            lastKey = t.id; colours(T.coverLg(t) || T.cover(t));
+            const art = el.querySelector('.amb-art'); art.classList.remove('in'); art.src = T.coverLg(t) || T.cover(t); setTimeout(() => art.classList.add('in'), 30);
+            el.querySelector('.amb-meta b').textContent = T.title(t); el.querySelector('.amb-meta span').textContent = T.artist(t);
+        }
+        if (now - idle > 3500) el.classList.add('calm');
+        // moving colour clouds
+        const cv = el.querySelector('.amb-cv'), W = cv.clientWidth, H = cv.clientHeight, q = 0.25;
+        if (cv.width !== Math.round(W * q)) { cv.width = Math.round(W * q); cv.height = Math.round(H * q); }
+        const x = cv.getContext('2d'), w = cv.width, h = cv.height, s = now / 1000;
+        x.fillStyle = cols[2]; x.fillRect(0, 0, w, h);
+        blobs.forEach((b) => { const cx = w * (0.5 + 0.38 * Math.cos(b.a + s * b.s)), cy = h * (0.5 + 0.38 * Math.sin(b.o + s * b.s * 1.3)), r = Math.max(w, h) * b.r; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, cols[b.c]); g.addColorStop(1, 'rgba(0,0,0,0)'); x.globalAlpha = 0.65; x.fillStyle = g; x.fillRect(0, 0, w, h); });
+        x.globalAlpha = 1;
+        // clock, progress, play button, lyric line
+        const P = Player.state, tm = Player.time();
+        const ck = el.querySelector('.amb-clock'), c = clock(); if (ck.textContent !== c) { ck.textContent = c; el.querySelector('.amb-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); }
+        el.querySelector('.amb-bar i').style.width = (P.duration ? Math.min(100, (tm / P.duration) * 100) : 0) + '%';
+        const pb = el.querySelector('[data-a="toggle"]'), k = P.playing ? 'pause' : 'play'; if (pb.dataset.icon !== k) { pb.dataset.icon = k; pb.innerHTML = ic(k); }
+        el.classList.toggle('paused', !P.playing);
+        let line = '';
+        try { const L = Lyrics.lineAt(tm); if (L && L.synced && L.items && L.items[L.index] && !L.items[L.index].dots) line = L.items[L.index].text; } catch (e) {}
+        const le = el.querySelector('.amb-line'); if (le.dataset.t !== line) { le.dataset.t = line; le.classList.remove('in'); setTimeout(() => { if (!el) return; le.textContent = line; le.classList.toggle('in', !!line); }, 180); }
+    }
+    return { open, close, isOpen: () => !!el };
 })();
 
 // =====================================================================

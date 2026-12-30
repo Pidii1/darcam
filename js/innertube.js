@@ -6,41 +6,53 @@
 
 const InnerTube = (() => {
     const CLIENTS = {
-        music: { host: 'music.youtube.com', name: 'WEB_REMIX', version: '1.20251110.01.00' },
-        web: { host: 'www.youtube.com', name: 'WEB', version: '2.20251110.01.00' },
+        music: { host: 'music.youtube.com', name: 'WEB_REMIX', version: '1.20260707.12.00' },
+        web: { host: 'www.youtube.com', name: 'WEB', version: '2.20260708.00.00' },
     };
     const isCap = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     const viaElectron = () => !!(window.darcamNative && window.darcamNative.innertube);
     const supported = () => true;
     const enabled = () => true;
     const direct = () => viaElectron() || isCap();
-    let failStreak = 0, pausedUntil = 0;
 
+    const RELAY = 'https://darcam-vercel.vercel.app/yt.php';
+    async function viaRelay(url, kind, endpoint, payload) {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: kind, endpoint, body: payload }) });
+        if (r.status === 404) throw new Error('yt.php is missing on this server');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }
     async function post(kind, endpoint, body) {
         const c = CLIENTS[kind];
         const payload = { context: { client: { clientName: c.name, clientVersion: c.version, hl: 'en', gl: 'MY' } }, ...body };
         const url = `https://${c.host}/youtubei/v1/${endpoint}?prettyPrint=false`;
         let j;
-        if (viaElectron()) j = await window.darcamNative.innertube(url, payload);
-        else if (isCap()) {
-            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            j = await r.json();
+        if (viaElectron()) {
+            try { j = await window.darcamNative.innertube(url, payload); }
+            catch (e) { j = await viaRelay(RELAY, kind, endpoint, payload); }      // YouTube refused this PC: ask the relay
+        } else if (isCap()) {
+            try {
+                const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                j = await r.json();
+            } catch (e) { j = await viaRelay(RELAY, kind, endpoint, payload); }
         } else {
-            // web: same-server relay
-            const r = await fetch('yt.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: kind, endpoint, body: payload }) });
-            if (r.status === 404) throw new Error('yt.php is missing on this server');
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            j = await r.json();
+            j = await viaRelay('yt.php', kind, endpoint, payload);              // web: same-server relay
         }
         if (!j || typeof j !== 'object') throw new Error('Empty answer');
         return j;
     }
-    // after repeated failures, rest for a while and let the key-based API do the work
+    // A short hiccup (bad signal, YouTube busy) shouldn't stop searching: try again a couple of times.
+    // (It used to stop for 10 minutes after 4 failures: "Engine resting".)
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     async function call(kind, endpoint, body) {
-        if (Date.now() < pausedUntil) throw new Error('Engine resting');
-        try { const j = await post(kind, endpoint, body); failStreak = 0; return j; }
-        catch (e) { if (++failStreak >= 4) { pausedUntil = Date.now() + 10 * 60e3; failStreak = 0; } throw e; }
+        let last;
+        for (let i = 0; i < 3; i++) {
+            try { return await post(kind, endpoint, body); }
+            catch (e) { last = e; if (/missing on this server/.test(e.message)) break; if (i < 2) await wait(i ? 1500 : 500); }
+        }
+        const err = new Error(navigator.onLine === false ? 'You’re offline. Check your internet and try again.' : 'YouTube isn’t answering right now. Try again in a moment.');
+        err.cause = last; throw err;
     }
 
     // ---------- tiny helpers for the nested answers ----------

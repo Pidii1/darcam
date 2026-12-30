@@ -352,7 +352,7 @@ const Catalog = (() => {
             const dur = IT.secs(IT.text(IT.first(it.fixedColumns, 'text')));
             top.push(toTrack(vid, sn, { duration: dur, views: IT.num(IT.text(cols[2])) }));
         });
-        const related = [], playlists = [], albums = [], singles = [];
+        const related = [], playlists = [], albums = [], singles = [], live = [], featured = [];
         let songsId = '', albumsMore = null, singlesMore = null;
         // "Top songs" only shows 5: its title links to the full list of the artist's songs
         IT.all(j, 'musicShelfRenderer').forEach((sh) => {
@@ -375,14 +375,19 @@ const Catalog = (() => {
                 const be = r.navigationEndpoint && r.navigationEndpoint.browseEndpoint;
                 const we = r.navigationEndpoint && r.navigationEndpoint.watchEndpoint;
                 if (/fans|similar|also like/.test(t) && be) related.push({ type: 'artist', id: be.browseId, name: cleanArtist(IT.text(r.title)), image: IT.bigImg(th && th.url), image_fb: IT.https(th && th.url) });
-                else if (we && we.videoId && /video|single|song/.test(t)) {
+                else if (we && we.videoId && /live|concert|perform/.test(t)) {
+                    // "Live performances": keep them apart from the studio videos
+                    const sn = { title: IT.text(r.title), channelTitle: name, channelId, description: '', thumbnails: ytThumbs(we.videoId) };
+                    const tr = toTrack(we.videoId, sn, {}); tr.artists = [{ name, id: channelId }]; tr.kind = 'video'; tr.views = IT.num(IT.text(r.subtitle));
+                    if (!live.some((y) => y.id === tr.id)) live.push(tr);
+                } else if (we && we.videoId && /video|single|song/.test(t)) {
                     const sn = { title: IT.text(r.title), channelTitle: name, channelId, description: '', thumbnails: ytThumbs(we.videoId) };
                     const tr = toTrack(we.videoId, sn, {}); tr.artists = [{ name, id: channelId }]; tr.views = IT.num(IT.text(r.subtitle));
                     if (!top.some((y) => y.id === tr.id)) top.push(tr);
-                } else if (be && /^VL/.test(be.browseId)) playlists.push({ type: 'playlist', id: be.browseId.slice(2), name: IT.text(r.title), owner: name, image: IT.https(th && th.url), image_lg: IT.https(th && th.url) });
+                } else if (be && /^VL/.test(be.browseId)) (/featured/.test(t) ? featured : playlists).push({ type: 'playlist', id: be.browseId.slice(2), name: IT.text(r.title), owner: IT.text(r.subtitle) || name, image: IT.https(th && th.url), image_lg: IT.https(th && th.url) });
             });
         });
-        return { artist: a, top, related, playlists, albums, singles, songsId, albumsMore, singlesMore };
+        return { artist: a, top, related, playlists, albums, singles, live, featured, songsId, albumsMore, singlesMore };
     }
     // an album / single tile on an artist page → a playlist Darcam can open ("OLAK5uy_…")
     function itRelease(r, artistName) {

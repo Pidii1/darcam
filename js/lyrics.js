@@ -85,9 +85,54 @@ const Lyrics = (() => {
         return null;
     }
 
-    async function find(track) {
-        const title = T.title(track), artist = (track.artists && track.artists[0] && track.artists[0].name) || '';
-        const dur = (track.duration_ms || 0) / 1000 || (Player.state.duration || 0);
+    // ---------- more sources, like Auvalys: BetterLyrics, Unison, KuGou, YouTube Music ----------
+    const SOURCES = { lrclib: 'LRCLIB', betterlyrics: 'BetterLyrics', unison: 'Unison', kugou: 'KuGou', ytmusic: 'YouTube Music', ovh: 'lyrics.ovh' };
+    const SOURCE_INFO = { lrclib: 'Lines, sometimes word by word', betterlyrics: 'Word by word', unison: 'Word by word, from the community', kugou: 'Lines · strong for Asian songs', ytmusic: 'Plain lyrics from YouTube Music', ovh: 'Plain lyrics' };
+    const DEF_ORDER = ['lrclib', 'betterlyrics', 'unison', 'kugou', 'ytmusic', 'ovh'];
+    function sources() {
+        const saved = Array.isArray(Store.settings.lyricsSources) ? Store.settings.lyricsSources.filter((x) => x && SOURCES[x.id]) : [];
+        DEF_ORDER.forEach((id) => { if (!saved.some((x) => x.id === id)) saved.push({ id, on: true }); });
+        return saved;
+    }
+    const isCapNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    // sites that don't let a web page ask them directly: the app asks itself, the website asks the Darcam server
+    async function xget(url, via) {
+        const n = window.darcamNative;
+        if (n && n.lyricsGet) { const j = await n.lyricsGet(url); if (j && j.__status) { const e = new Error('HTTP ' + j.__status); e.status = j.__status; throw e; } return j; }
+        if (isCapNative() || !via) return fetchJSON(url, { timeout: 9000 });
+        const u = new URL(url);
+        return fetchJSON('lyrics_proxy.php?via=' + via + '&path=' + u.pathname.replace(/^\//, '') + '&' + u.searchParams.toString(), { timeout: 12000 });
+    }
+    const ttmlTime = (v) => { if (!v) return 0; v = String(v).trim(); if (/s$/.test(v)) return parseFloat(v); return v.split(':').map(Number).reduce((a, b) => a * 60 + b, 0); };
+    function parseTTML(xml) {
+        const doc = new DOMParser().parseFromString(xml, 'application/xml');
+        const ps = [...doc.getElementsByTagName('p')];
+        const lines = ps.map((p) => {
+            const words = [];
+            p.childNodes.forEach((nd) => {
+                if (nd.nodeType === 3) { if (words.length && /\s/.test(nd.textContent)) words[words.length - 1].w += ' '; return; }
+                if (nd.nodeType !== 1 || nd.localName !== 'span') return;
+                const role = nd.getAttribute('ttm:role') || nd.getAttributeNS('http://www.w3.org/ns/ttml#metadata', 'role');
+                if (role && role !== 'x-singer') return;            // skip backing vocals and translations
+                const b = nd.getAttribute('begin'); const txt = nd.textContent;
+                if (b && txt.trim()) words.push({ t: ttmlTime(b), w: txt });
+            });
+            const text = (words.length ? words.map((w) => w.w).join('') : p.textContent).replace(/\s+/g, ' ').trim();
+            return { t: ttmlTime(p.getAttribute('begin')), text, words: words.length > 1 ? words : null };
+        }).filter((l) => l.text);
+        return lines.sort((a, b) => a.t - b.t);
+    }
+    function anyLyrics(text, source, dur) {
+        if (!text) return null;
+        text = String(text);
+        if (/^\s*</.test(text)) { const lines = parseTTML(text); if (lines.length >= 3) return { synced: true, lines, source, lrcDur: dur || 0 }; }
+        if (/\[\d{1,2}:\d{2}/.test(text)) { const lines = parseLRC(text); if (lines.filter((l) => l.text).length >= 3) return { synced: true, lines, source, lrcDur: dur || 0 }; }
+        const plain = text.replace(/<[^>]+>/g, '').trim();
+        return plain.length > 20 ? { synced: false, text: plain, source } : null;
+    }
+    const norm = (x) => (x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+    async function srcLrclib(title, artist, dur) {
         const q = (k, v) => k + '=' + encodeURIComponent(v);
         const tasks = [];
         if (artist && dur) tasks.push(lrclib('get', [q('track_name', title), q('artist_name', artist), q('duration', Math.round(dur))].join('&')).then((r) => (r ? [r] : [])));
@@ -97,27 +142,71 @@ const Lyrics = (() => {
         const all = [].concat(...lists.filter(Array.isArray));
         all.sort((a, b) => score(b, title, artist, dur) - score(a, title, artist, dur));
         for (const rec of all.slice(0, 6)) { const r = toResult(rec); if (r) return r; }
-        // last resort: plain lyrics
-        if (artist) {
-            try {
-                const j = await fetchJSON('https://api.lyrics.ovh/v1/' + encodeURIComponent(artist) + '/' + encodeURIComponent(title), { timeout: 8000 });
-                if (j && j.lyrics && j.lyrics.length > 20) return { synced: false, text: j.lyrics, source: 'lyrics.ovh' };
-            } catch (e) {}
-        }
         return null;
+    }
+    async function srcBetter(title, artist, dur, album) {
+        const p = new URLSearchParams({ s: title, a: artist }); if (dur) p.set('d', Math.round(dur)); if (album) p.set('al', album);
+        try { const j = await xget('https://api.betterlyrics.org/getLyrics?' + p, 'betterlyrics'); return j && j.ttml ? anyLyrics(j.ttml, 'BetterLyrics', dur) : null; }
+        catch (e) { return null; }   // songs nobody has asked for yet need a key: treated as "not found"
+    }
+    async function srcUnison(title, artist, dur, album) {
+        const p = new URLSearchParams({ song: title, artist }); if (album) p.set('album', album); if (dur) p.set('duration', Math.round(dur));
+        try { const j = await xget('https://unison.boidu.dev/lyrics?' + p); const d = j && j.success && j.data; return d ? anyLyrics(d.lyrics, 'Unison', dur) : null; } catch (e) { return null; }
+    }
+    async function srcKugou(title, artist, dur) {
+        const p = new URLSearchParams({ ver: '1', man: 'yes', client: 'pc', keyword: (artist ? artist + ' - ' : '') + title, duration: dur ? Math.round(dur * 1000) : '' });
+        const j = await xget('https://lyrics.kugou.com/search?' + p, 'kugou');
+        const c = ((j && j.candidates) || []).map((x) => ({ x, s: (norm(x.song).includes(norm(title)) || norm(title).includes(norm(x.song)) ? 30 : 0) + (artist && norm(x.singer).includes(norm(artist).slice(0, 6)) ? 20 : 0) - (dur ? Math.abs(x.duration / 1000 - dur) : 0) }))
+            .filter((o) => !dur || Math.abs(o.x.duration / 1000 - dur) <= 12).sort((a, b) => b.s - a.s)[0];
+        if (!c) return null;
+        const d = await xget('https://lyrics.kugou.com/download?' + new URLSearchParams({ ver: '1', client: 'pc', id: c.x.id, accesskey: c.x.accesskey, fmt: 'lrc', charset: 'utf8' }), 'kugou');
+        if (!d || !d.content) return null;
+        const lrc = new TextDecoder().decode(Uint8Array.from(atob(d.content), (ch) => ch.charCodeAt(0)));
+        // KuGou puts credits at the start ("Title - Artist", "Lyrics by…", 作词/作曲): leave those out
+        const lines = parseLRC(lrc).filter((l, i) => !(l.t < 25 && (/(作词|作曲|编曲|制作|词|曲|lyrics by|composed by|written by|arranged by|produced by)\s*[:：]/i.test(l.text) || (i < 3 && / - /.test(l.text) && norm(l.text).includes(norm(title))))));
+        return lines.filter((l) => l.text).length >= 3 ? { synced: true, lines, source: 'KuGou', lrcDur: c.x.duration / 1000 } : null;
+    }
+    async function srcYtm(track) {
+        const vid = track.youtube_id || track.id;
+        if (!window.InnerTube || !/^[\w-]{11}$/.test(vid || '')) return null;
+        const nx = await InnerTube.call('music', 'next', { videoId: vid });
+        const tabs = (((((nx.contents || {}).singleColumnMusicWatchNextResultsRenderer || {}).tabbedRenderer || {}).watchNextTabbedResultsRenderer || {}).tabs) || [];
+        const be = tabs.map((t) => ((t.tabRenderer || {}).endpoint || {}).browseEndpoint).find((b) => b && /^MPLY/.test(b.browseId || ''));
+        if (!be) return null;
+        const br = await InnerTube.call('music', 'browse', { browseId: be.browseId });
+        const find = (o) => { if (!o || typeof o !== 'object') return null; if (o.musicDescriptionShelfRenderer) return o.musicDescriptionShelfRenderer; for (const k in o) { const r = find(o[k]); if (r) return r; } return null; };
+        const sh = find(br); const text = sh && sh.description && (sh.description.runs || []).map((r) => r.text).join('');
+        return text && text.length > 20 ? { synced: false, text, source: 'YouTube Music' } : null;
+    }
+    async function srcOvh(title, artist) {
+        if (!artist) return null;
+        const j = await fetchJSON('https://api.lyrics.ovh/v1/' + encodeURIComponent(artist) + '/' + encodeURIComponent(title), { timeout: 8000 });
+        return j && j.lyrics && j.lyrics.length > 20 ? { synced: false, text: j.lyrics, source: 'lyrics.ovh' } : null;
+    }
+    const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+    // ask every source at once, then take them in your order: the first one with timed lyrics wins;
+    // if none has timed lyrics, the first plain lyrics
+    async function find(track) {
+        const title = T.title(track), artist = (track.artists && track.artists[0] && track.artists[0].name) || '';
+        const album = (track.album && track.album.name) || '';
+        const dur = (track.duration_ms || 0) / 1000 || (Player.state.duration || 0);
+        const run = { lrclib: () => srcLrclib(title, artist, dur), betterlyrics: () => srcBetter(title, artist, dur, album), unison: () => srcUnison(title, artist, dur, album), kugou: () => srcKugou(title, artist, dur), ytmusic: () => srcYtm(track), ovh: () => srcOvh(title, artist) };
+        const list = sources().filter((x) => x.on);
+        const results = await Promise.all(list.map((x) => withTimeout(run[x.id]().catch(() => null), 11000)));
+        return results.find((r) => r && (r.synced || r.instrumental)) || results.find(Boolean) || null;
     }
 
     // cache (7 days, ~120 songs)
     function cacheGet(id) {
-        const c = LS.get('dc_lyrics:' + id, null);
+        const c = LS.get('dc_ly2:' + id, null);
         return c && c.exp > Date.now() ? c.r : null;
     }
     function cacheSet(id, r, days = 7) {
-        const idx = LS.get('dc_lyrics_idx', []).filter((x) => x !== id);
+        const idx = LS.get('dc_ly2_idx', []).filter((x) => x !== id);
         idx.unshift(id);
-        idx.slice(120).forEach((x) => LS.del('dc_lyrics:' + x));
-        LS.set('dc_lyrics_idx', idx.slice(0, 120));
-        LS.set('dc_lyrics:' + id, { exp: Date.now() + days * 864e5, r });
+        idx.slice(120).forEach((x) => LS.del('dc_ly2:' + x));
+        LS.set('dc_ly2_idx', idx.slice(0, 120));
+        LS.set('dc_ly2:' + id, { exp: Date.now() + days * 864e5, r });
     }
 
     // ---------- build timeline (adds "• • •" for long instrumental gaps) ----------
@@ -452,7 +541,7 @@ const Lyrics = (() => {
     }
 
     return {
-        mount, load, tick, render, setOffset,
+        mount, load, tick, render, setOffset, find, sources, SOURCES, SOURCE_INFO, clearCache() { LS.get('dc_ly2_idx', []).forEach((x) => LS.del('dc_ly2:' + x)); LS.set('dc_ly2_idx', []); },
         openManual() { if (!S.el || !S.track) return; S.el.innerHTML = notFound(); },
         startShare() {
             if (!S.track || !S.result) { Bus.emit('toast', { msg: 'No lyrics to share for this song' }); return; }

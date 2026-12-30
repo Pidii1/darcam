@@ -1,18 +1,18 @@
 {
-  "version": "3.1.5",
+  "version": "3.6.3",
   "notes": [
-    "Artist pages now show all of the singer's songs (tap Show all next to Popular), every album and every single & EP",
-    "Play and Shuffle on an artist page now use all of their songs, not just the top few",
-    "Phone back button now goes to the previous page (and closes menus and pop-ups) instead of leaving the app. On Home it puts Darcam in the background so your music keeps playing",
-    "Fixed: opening a playlist from Search showed \"pid is not defined\" instead of the songs",
-    "Home: all your mixes are now in one row, Mixed for you, right under the songs you played last",
-    "Backup library now works on the phone app: it opens the share menu so you can save the file to Files or Drive, or send it to yourself, then use Restore backup on your PC",
-    "Restore backup accepts backup files saved from WhatsApp, Telegram and Drive",
-    "Song mixes: shuffled mixes for the genres you play (like Indonesia Mix, K-Pop Mix, Pop Melayu Mix), new every day",
-    "Blend: one playlist from your taste and a friend's, with a taste match score (Friends \u2192 \u22ef \u2192 Blend)",
-    "Discover Weekly: songs you haven't played yet, picked from what you love, new every Monday"
+    "Smoother on phones: the progress bar and Now Playing background take much less work, and Darcam rests while a song is paused",
+    "Now Playing opens more smoothly: it gets ready the moment you touch the mini player",
+    "Fixed: on small phones the artist Play button was squeezed and the lyrics buttons were cut off",
+    "Fixed: with a video background, Now Playing no longer shows the page behind it while the video loads",
+    "Phones turned sideways and tablets: the song name has more room in Now Playing",
+    "Windows: pressing X closes Darcam fully",
+    "Lyrics from more places, like Auvalys: LRCLIB, BetterLyrics, Unison, KuGou, YouTube Music and lyrics.ovh",
+    "Many more songs now have lyrics that move with the music, and BetterLyrics and Unison light up word by word",
+    "Settings → Lyrics → Lyrics sources: put them in your own order and turn any off; Darcam asks all of them at once and uses the first one from the top with timed lyrics",
+    "Direct audio, like Auvalys: the Windows and Android apps now play the song's sound themselves instead of inside the YouTube player"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.1.5/Darcam-3_1_5.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.6.3/Darcam-3_6_3.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

@@ -31,6 +31,7 @@ const DarcamBridge = (() => {
             words: ly.words || null,
             liked: t ? Store.isLiked(t.id) : false,
             tint: getComputedStyle(document.documentElement).getPropertyValue('--tint').trim(),
+            st: Store.settings.island || {},
         };
     }
 
@@ -55,7 +56,7 @@ const DarcamBridge = (() => {
 
     function push(force) {
         const s = snapshot();
-        const changed = force || s.id !== last.id || s.playing !== last.playing || s.lyric !== last.lyric || s.buffering !== last.buffering || s.liked !== last.liked || Math.abs((s.lyricProgress || 0) - (last.lyricProgress || 0)) > 0.04;
+        const changed = force || JSON.stringify(s.st) !== JSON.stringify(last.st) || s.id !== last.id || s.playing !== last.playing || s.lyric !== last.lyric || s.buffering !== last.buffering || s.liked !== last.liked || Math.abs((s.lyricProgress || 0) - (last.lyricProgress || 0)) > 0.04;
         const pos = Math.abs((s.position || 0) - (last.position || 0)) > 0.9;
         if (!changed && !pos) return;
         last = s;

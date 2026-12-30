@@ -165,6 +165,8 @@ const UI = (() => {
             ctx.np ? { icon: 'users', label: Jam.active ? 'Jam' : 'Listen together (Jam)', run: () => Jam.menu() } : null,
             ctx.np ? { icon: 'clock', label: 'Playback speed: ' + Speed.label(), run: () => Speed.open() } : null,
             ctx.np ? { icon: 'expand', label: 'Full screen lyrics', run: () => Karaoke.open() } : null,
+            ctx.np ? { icon: 'sparkle', label: 'Ambient mode', run: () => Ambient.open() } : null,
+            ctx.np ? { icon: 'volume', label: 'Sound', run: () => { closeNP(); location.hash = '#/sound'; } } : null,
             ctx.np ? { icon: 'moon', label: Sleep.status().on ? 'Sleep timer: ' + Sleep.label() : 'Sleep timer', run: () => setTimeout(() => Sleep.menu(anchor), 0) } : null,
             ctx.np ? { icon: 'share', label: 'Share lyrics as a picture', run: () => Lyrics.startShare() } : null,
             ctx.np ? { icon: 'image', label: 'Share as a picture (Story)', run: () => StoryCard.shareNow(t) } : null,
@@ -265,6 +267,7 @@ const UI = (() => {
         $('#npTitle').textContent = T.title(t);
         $('#npArtist').textContent = T.artist(t);
         $('#npBg').style.backgroundImage = `url("${T.coverLg(t)}")`;
+        try { $('#engine').style.setProperty('--eng-cover', `url("${T.coverLg(t)}")`); } catch (e) {}
         document.title = T.title(t) + ' · ' + T.artist(t);
         paintLike();
         dominantColor(T.cover(t)).then((c) => {
@@ -318,26 +321,38 @@ const UI = (() => {
         $$('[data-action="like-current"]').forEach((b) => { b.innerHTML = ic(on ? 'heartFill' : 'heart'); b.classList.toggle('on', !!on); });
     }
 
-    // time loop
-    let lastTxt = 0;
+    // time loop — only touches the page when something visible changed, and slows down while paused
+    let lastTxt = 0, lastP = -1, lastPlace = 0, seekEls = null, curEls = null, durEls = null, miniFill = null;
+    const refreshEls = () => { seekEls = $$('[data-range="seek"]'); curEls = $$('[data-time="cur"]'); durEls = $$('[data-time="dur"]'); miniFill = $('#bar .mini-progress-fill'); lastP = -1; lastTxt = 0; };
+    Bus.on && Bus.on('page', () => { seekEls = null; });
     function loop() {
+        if (!seekEls) refreshEls();
         const P = Player.state, t = Player.time(), d = P.duration || 0;
-        if (!seekDragging) $$('[data-range="seek"]').forEach((r) => setRange(r, d ? t / d : 0));
-        $('#bar .mini-progress-fill').style.width = (d ? (t / d) * 100 : 0) + '%';
+        const p = d ? Math.min(1, t / d) : 0;
+        if (Math.abs(p - lastP) > 0.0008 || p === 0 && lastP !== 0) {
+            lastP = p;
+            if (!seekDragging) seekEls.forEach((r) => setRange(r, p));
+            if (miniFill) miniFill.style.transform = `scaleX(${p.toFixed(4)})`;
+        }
         const now = performance.now();
         if (now - lastTxt > 250) {
             lastTxt = now;
             const ct = fmtTime(seekDragging ? seekPreview : t), dt = fmtTime(d);
-            $$('[data-time="cur"]').forEach((e) => { if (e.textContent !== ct) e.textContent = ct; });
-            $$('[data-time="dur"]').forEach((e) => { if (e.textContent !== dt) e.textContent = dt; });
+            curEls.forEach((e) => { if (e.textContent !== ct) e.textContent = ct; });
+            durEls.forEach((e) => { if (e.textContent !== dt) e.textContent = dt; });
         }
         if (npOpen && npMode === 'lyrics') Lyrics.tick();
-        if (npOpen && npMode === 'video') placeEngine();
-        requestAnimationFrame(loop);
+        if (npOpen && npMode === 'video' && now - lastPlace > 300) { lastPlace = now; placeEngine(); }
+        if (P.playing || seekDragging || npOpen) requestAnimationFrame(loop);
+        else setTimeout(() => requestAnimationFrame(loop), 250);
     }
     let seekDragging = false, seekPreview = 0;
 
     // ---------- Now Playing ----------
+    // touch the mini player → draw Now Playing off-screen right away, so the slide-up has nothing left to do
+    let warmT = 0;
+    function warmNP() { const np = $('#np'); if (!np || npOpen) return; np.classList.add('warm'); clearTimeout(warmT); warmT = setTimeout(() => { if (!npOpen) np.classList.remove('warm'); }, 1500); }
+    document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#bar, [data-action="open-np"]')) warmNP(); }, { passive: true, capture: true });
     function openNP(mode) {
         if (!Player.current()) { toast('Pick a song first'); return; }
         if (mode) setMode(mode);
@@ -350,6 +365,7 @@ const UI = (() => {
     }
     function closeNP(fromPop) {
         if (!npOpen) return;
+        $('#np').classList.remove('warm');
         npOpen = false;
         const np = $('#np');
         np.classList.remove('open'); np.setAttribute('aria-hidden', 'true');
@@ -378,7 +394,9 @@ const UI = (() => {
         const show = npOpen && npMode === 'video' && Player.current();
         const bg = !show && npOpen && npMode === 'lyrics' && typeof VideoBg !== 'undefined' && VideoBg.on();
         $('#np').classList.toggle('vbg', !!bg);
+        try { const en = Player.engine; if (en && en.setVisual) en.setVisual(!!(show || bg)); } catch (e) {}
         eng.classList.toggle('bg', !!bg);
+        if (bg) { const im = $('#npBg') && $('#npBg').style.backgroundImage; eng.style.setProperty('--eng-cover', im || 'none'); }
         if (show) {
             const r = $('#npVideo').getBoundingClientRect();
             if (r.width < 10) return;
@@ -576,6 +594,7 @@ const UI = (() => {
                 sleep: () => Sleep.menu(a),
                 speed: () => Speed.open(),
                 karaoke: () => Karaoke.open(),
+                ambient: () => Ambient.open(),
                 'mini-player': () => { try { window.darcamNative && window.darcamNative.toggleMini && window.darcamNative.toggleMini(); } catch (er) {} },
                 'new-playlist': () => (a.closest('.side') || a.dataset.menu ? openMenu(a, [
                     { icon: 'plus', label: 'Create playlist', run: () => newPlaylist() },

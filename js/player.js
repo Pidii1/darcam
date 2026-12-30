@@ -15,9 +15,16 @@ const Player = (() => {
     let yt = null, spare = null, pendingId = null, lastT = 0, lastAt = 0, errorSkipTimer = null, radioLoading = false;
 
     const current = () => P.queue[P.index] || null;
+    // the song's own speed × the speed from Sound settings (Slowed, Sped up, Nightcore…)
+    const eff = () => Math.max(0.25, Math.min(2, (P.rate || 1) * ((window.Sound && Sound.speed()) || 1)));
 
     // ---------- engine ----------
     function boot() {
+        // Windows / Android: Darcam plays the audio itself (direct.js); the YouTube player is only a fallback
+        if (window.Direct && Direct.enabled()) {
+            if (!(window.YT && window.YT.Player)) { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); }
+            return createDirect();
+        }
         if (window.YT && window.YT.Player) return create();
         const s = document.createElement('script');
         s.src = 'https://www.youtube.com/iframe_api';
@@ -55,6 +62,24 @@ const Player = (() => {
             });
             spare = b;
         }
+    }
+
+    function createDirect() {
+        const ev = (getMain) => ({
+            onReady: (e) => {
+                if (getMain() !== e.target) { e.target._ready = true; return; }
+                P.ready = true;
+                try { yt.setVolume(P.volume); P.muted ? yt.mute() : yt.unMute(); } catch (er) {}
+                if (pendingId) { const id = pendingId; pendingId = null; yt.loadVideoById(id); }
+                Bus.emit('engine-ready');
+            },
+            onStateChange: (e) => (e.target === yt ? onState(e.data) : onSpareState(e.target, e.data)),
+            onError: (e) => (e.target === yt ? onError(e.data) : onSpareError(e.target)),
+        });
+        let a = null;
+        a = Direct.make('engineFrame', ev(() => a));
+        yt = a;
+        if (document.getElementById('engineFrame2')) spare = Direct.make('engineFrame2', ev(() => yt === spare ? spare : null));
     }
 
     // ---------- crossfade ----------
@@ -137,7 +162,7 @@ const Player = (() => {
         if (s === S.PLAYING) {
             P.playing = true; P.buffering = false;
             try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (e) {}
-            try { if (Math.abs((yt.getPlaybackRate() || 1) - P.rate) > 0.01) yt.setPlaybackRate(P.rate); } catch (e) {}
+            try { if (Math.abs((yt.getPlaybackRate() || 1) - eff()) > 0.01) yt.setPlaybackRate(eff()); } catch (e) {}
             const d = yt.getDuration(); if (d) P.duration = d;
             syncTime();
         } else if (s === S.PAUSED) {
@@ -224,7 +249,7 @@ const Player = (() => {
     function time() {
         if (!P.ready || !yt) return 0;
         if (P.playing && !P.buffering) {
-            const est = lastT + ((performance.now() - lastAt) / 1000) * (P.rate || 1);
+            const est = lastT + ((performance.now() - lastAt) / 1000) * eff();
             return P.duration ? Math.min(est, P.duration) : est;
         }
         return lastT;
@@ -421,11 +446,12 @@ const Player = (() => {
     // ---------- playback speed ----------
     const RATE_KEY = 'dc_rate';
     function rateFor(t) { const m = LS.get(RATE_KEY, {}); const r = t && m[t.youtube_id || t.id]; return r || 1; }
+    function applyRate() { syncTime(); try { if (yt) yt.setPlaybackRate(eff()); } catch (e) {} lastAt = performance.now(); Bus.emit('rate', P); }
     function setRate(r) {
         r = Math.max(0.5, Math.min(2, Math.round(r * 100) / 100));
         syncTime();
         P.rate = r;
-        try { if (yt) yt.setPlaybackRate(r); } catch (e) {}
+        try { if (yt) yt.setPlaybackRate(eff()); } catch (e) {}
         const t = current();
         if (t) { const m = LS.get(RATE_KEY, {}); const k = t.youtube_id || t.id; if (r === 1) delete m[k]; else m[k] = r; const ks = Object.keys(m); if (ks.length > 500) delete m[ks[0]]; LS.set(RATE_KEY, m); }
         lastAt = performance.now();
@@ -551,7 +577,7 @@ const Player = (() => {
     return {
         state: P, current, time, boot,
         play, pause, toggle, seek, next, prev,
-        playList, playNext, addToQueue, jump, removeAt, clearUpcoming, move, setRate,
+        playList, playNext, addToQueue, jump, removeAt, clearUpcoming, move, setRate, applyRate, effRate: eff,
         toggleShuffle, playSmart, resolvePending, cycleRepeat, setVolume, toggleMute,
         get engine() { return yt; },
     };

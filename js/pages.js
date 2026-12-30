@@ -358,15 +358,26 @@ const Pages = (() => {
                 <button class="btn ghost" data-pact="radio">${ic('radio')}<span>Radio</span></button>
                 <button class="btn follow-btn ${Follow.is(a.name) ? 'on' : ''}" data-pact="follow">${Follow.is(a.name) ? 'Following' : 'Follow'}</button>
             </div>
+            <nav class="ar-jump chips" aria-label="Jump to">${[['secPop', 'Popular'], ['secAlbums', 'Albums', (d.albums || []).length], ['secVids', 'Videos', vids.length], ['secLive', 'Live', (d.live || []).length], ['secFeat', 'Featured on', (d.featured || []).length], ['secFans', 'Fans also like'], ['secAbout', 'About', a.desc]].filter((x) => x.length < 3 || x[2]).map(([id, n]) => `<button class="chip sm" data-jump="${id}">${n}</button>`).join('')}</nav>
             <div id="secLatest"></div>
+            <div id="secPop"></div>
             ${UI.section('Popular', UI.trackList(popular, src, { cls: 'compact' }), d.songsId ? '#/list/' + encodeURIComponent(d.songsId) : '')}
-            ${vids.length ? UI.section('Videos', UI.tileRow(vids, { ...src, videoAuto: true }, { video: true })) : ''}
+            <div id="secVids">${vids.length ? UI.section('Videos', UI.tileRow(vids, { ...src, videoAuto: true }, { video: true })) : ''}</div>
+            <div id="secLive">${(d.live || []).length ? UI.section('Live performances', UI.tileRow(d.live, { ...src, name: a.name + ' · live', videoAuto: true }, { video: true })) : ''}</div>
             ${songs.length > 10 ? UI.section('More songs', UI.tileRow(songs.slice(10), src)) : ''}
             <div id="secAlbums">${relRow('Albums', d.albums || [], d.albumsMore)}</div>
             <div id="secSingles">${relRow('Singles & EPs', d.singles || [], d.singlesMore)}</div>
             ${d.playlists.length ? UI.section('Playlists', `<div class="hrow">${d.playlists.map(UI.playlistTile).join('')}</div>`) : ''}
+            <div id="secFeat">${(d.featured || []).length ? UI.section('Featured on', `<div class="hrow">${d.featured.map(UI.playlistTile).join('')}</div>`) : ''}</div>
             <div id="secFans">${UI.section('Fans also like', UI.skeletonRow(6))}</div>
+            ${a.desc ? `<section class="sec ar-about" id="secAbout"><div class="sec-head"><h2>About</h2></div>
+                <div class="ar-about-card glass-soft">${a.image ? UI.art(a.image, 'ar-about-art', a.name, a.image_fb) : ''}<div>
+                    ${a.followers ? `<b class="ar-about-n">${fmtCount(a.followers)}</b><small class="muted">followers</small>` : ''}
+                    <p class="ar-about-t">${esc(a.desc)}</p><button class="link" data-about-more>Read more</button></div></div></section>` : ''}
         </div>`);
+        view().querySelectorAll('[data-jump]').forEach((b) => (b.onclick = () => { const el = document.getElementById(b.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+        const am = view().querySelector('[data-about-more]');
+        if (am) { const t = view().querySelector('.ar-about-t'); if (t.scrollHeight <= t.clientHeight + 4) am.hidden = true; am.onclick = () => { const open = t.classList.toggle('open'); am.textContent = I18n.t(open ? 'Show less' : 'Read more'); }; }
         view().querySelector('.actions').addEventListener('click', (e) => {
             const b = e.target.closest('[data-pact]'); if (!b) return;
             if (b.dataset.pact === 'play') { const pool = playPool(); const first = d.top.filter((t) => t.kind === 'song').slice(0, 10); const ids = new Set(first.map((t) => t.id)); Player.playList(allSongs ? first.concat(pool.filter((t) => !ids.has(t.id))) : d.top, 0, src); }
@@ -810,7 +821,8 @@ const Pages = (() => {
                 <div class="lib-grid">
                     <a class="lib-card" href="#/liked"><span class="lib-art liked">${ic('heartFill')}</span><span class="lib-text"><b>Liked Songs</b><small>${Store.liked().length} songs</small></span></a>
                     ${pinned.map(card).join('')}
-                    <a class="lib-card" href="#/wrapped"><span class="lib-art wrapped">${ic('chart')}</span><span class="lib-text"><b>Darcam Wrapped</b><small>Your listening stats</small></span></a>
+                    <a class="lib-card" href="#/stats"><span class="lib-art stats">${ic('chart')}</span><span class="lib-text"><b>Your stats</b><small>${(() => { const k = StatsPage.streak().n; return k ? k + '-day streak · listening time' : 'Streak, listening time, most played'; })()}</small></span></a>
+                    <a class="lib-card" href="#/wrapped"><span class="lib-art wrapped">${ic('sparkle')}</span><span class="lib-text"><b>Darcam Wrapped</b><small>Your year in music</small></span></a>
                     <button class="lib-card" data-action="jam"><span class="lib-art jam">${ic('users')}</span><span class="lib-text"><b>Listen together</b><small>Start or join a Jam</small></span></button>
                     <button class="lib-card" data-action="import-playlist"><span class="lib-art import">${ic('download')}</span><span class="lib-text"><b>Import playlists</b><small>From Spotify or YouTube Music</small></span></button>
                     <button class="lib-card" data-action="transfer"><span class="lib-art transfer">${ic('qr')}</span><span class="lib-text"><b>Move to another device</b><small>Send your library with a QR code</small></span></button>
@@ -885,10 +897,13 @@ const Pages = (() => {
                     <a class="pf-chip add" href="#/friends"><span class="pf-av sm plus">${ic('users')}</span><span>Friends</span><small>${typeof Friends !== 'undefined' && Friends.code ? 'Code ' + esc(Friends.code) : 'Add friends'}</small></a>
                 </div>
             </section>
+            ${Theme.settingsHTML()}
             <section class="set-group"><h3>Playback</h3>
                 ${tog('autoplay', 'Autoplay', 'Play similar songs when the queue ends')}
                 <label class="set-row"><span><b>Crossfade</b><small>The next song fades in while the current one fades out</small></span>
                     <select class="field sm" data-set="crossfade">${[[0, 'Off'], [2, '2 s'], [4, '4 s'], [6, '6 s (default)'], [8, '8 s'], [10, '10 s'], [12, '12 s']].map(([v, n]) => `<option value="${v}" ${parseFloat(s.crossfade ?? 6) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+                ${window.Direct && Direct.available() ? `<label class="set-row"><span><b>Play with</b><small>Direct audio: Darcam plays the sound itself, so the equalizer and sound styles work. YouTube player: the old way</small></span>
+                    <select class="field sm" id="engineSel"><option value="direct" ${(s.engine || 'direct') === 'direct' ? 'selected' : ''}>Direct audio</option><option value="iframe" ${s.engine === 'iframe' ? 'selected' : ''}>YouTube player</option></select></label>` : ''}
                 <div class="set-row"><span><b>Car mode</b><small>Big buttons for when your phone is in a car holder</small></span><button class="btn ghost sm" data-sact="car">${ic('car')}<span>Open</span></button></div>
             </section>
             <section class="set-group"><h3>Language</h3>
@@ -907,9 +922,12 @@ const Pages = (() => {
                     <select class="field sm" data-set="videoBg">${[['off', 'Off'], ['on', 'On'], ['wifi', 'Wi-Fi only']].map(([v, n]) => `<option value="${v}" ${(s.videoBg || 'wifi') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
                 <label class="set-row"><span><b>Translate to</b><small>Language for the Translate button</small></span>
                     <select class="field sm" data-set="translateTo">${langs.map(([k, n]) => `<option value="${k}" ${s.translateTo === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+                <div class="set-row ly-src-head"><span><b>Lyrics sources</b><small>Darcam asks all of them and uses the first one, from the top, that has timed lyrics</small></span></div>
+                <div class="ly-srcs" id="lySrcs"></div>
             </section>
             <section class="set-group" id="islandGroup" hidden><h3>Dynamic Island</h3>
                 <label class="set-row"><span><b>Show Dynamic Island</b><small>Song and lyrics at the top of the screen when you leave Darcam</small></span><input type="checkbox" class="switch" id="islandOn"></label>
+                <div class="set-row"><span><b>Style</b><small>Shape, background, cover, visualizer, glow, position and more</small></span><button class="btn primary sm" id="islandStyleBtn">${ic('sparkle')}<span>Customize</span></button></div>
                 <div class="set-row"><span><b>Island log</b><small id="ilogTxt">Last buttons pressed in the island or notification</small></span><button class="btn ghost sm" id="ilogBtn">Show</button></div>
                 <div class="set-row" id="overlayRow" hidden><span><b>“Display over other apps” permission</b><small id="overlayTxt">Android needs this for the island</small></span><button class="btn primary sm" id="overlayBtn">Allow</button></div>
             </section>
@@ -986,6 +1004,35 @@ const Pages = (() => {
         if (nn) nn.addEventListener('change', (e) => { e.stopPropagation(); ReleaseNotify.set(e.target.checked); const pl = window.Capacitor.Plugins.DarcamIsland; if (e.target.checked && pl && pl.requestNotifications) pl.requestNotifications().catch(() => {}); UI.toast('Saved'); });
         if (siteIn) siteIn.addEventListener('change', (e) => { e.stopPropagation(); Site.set(siteIn.value); UI.toast('Saved'); });
         if (nameIn) nameIn.addEventListener('change', (e) => { e.stopPropagation(); const n = nameIn.value.trim().slice(0, 24); if (n) Profiles.setName(n); UI.toast('Saved'); });
+        Theme.bindSettings(v);
+        const drawSrc = () => {
+            const box = v.querySelector('#lySrcs'); if (!box) return;
+            const list = Lyrics.sources();
+            box.innerHTML = list.map((x, i) => `<div class="ly-src ${x.on ? '' : 'off'}" data-src="${x.id}">
+                <span class="ly-src-n">${i + 1}</span><span class="ly-src-t"><b>${Lyrics.SOURCES[x.id]}</b><small>${I18n.t(Lyrics.SOURCE_INFO[x.id])}</small></span>
+                <button class="icon-btn sm" data-mv="-1" aria-label="${I18n.t('Move up')}" ${i ? '' : 'disabled'}>${ic('chevronUp')}</button>
+                <button class="icon-btn sm" data-mv="1" aria-label="${I18n.t('Move down')}" ${i < list.length - 1 ? '' : 'disabled'}>${ic('chevronDown')}</button>
+                <input type="checkbox" class="switch" data-on ${x.on ? 'checked' : ''} aria-label="${Lyrics.SOURCES[x.id]}"></div>`).join('');
+            hydrateIcons(box);
+        };
+        drawSrc();
+        const lyBox = v.querySelector('#lySrcs');
+        if (lyBox) {
+            const save = (list) => { Store.setSetting('lyricsSources', list); Lyrics.clearCache(); drawSrc(); };
+            lyBox.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-mv]'); if (!b) return;
+                const list = Lyrics.sources(), id = b.closest('[data-src]').dataset.src, i = list.findIndex((x) => x.id === id), j = i + +b.dataset.mv;
+                if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; save(list);
+            });
+            lyBox.addEventListener('change', (e) => {
+                const c = e.target.closest('[data-on]'); if (!c) return; e.stopPropagation();
+                const list = Lyrics.sources(), id = c.closest('[data-src]').dataset.src; list.find((x) => x.id === id).on = c.checked;
+                if (!list.some((x) => x.on)) { c.checked = true; return UI.toast('Keep at least one source'); }
+                save(list);
+            });
+        }
+        const es = v.querySelector('#engineSel');
+        if (es) es.addEventListener('change', (e) => { e.stopPropagation(); Store.setSetting('engine', es.value); const hyb = Player.engine && Player.engine.setVisual; UI.toast(es.value === 'direct' ? (hyb ? 'Direct audio from the next song' : 'Close and open Darcam again to use Direct audio') : 'YouTube player from the next song'); });
         v.querySelectorAll('[data-pfs]').forEach((b) => (b.onclick = () => { const a = b.dataset.pfs; if (a === 'edit') Profiles.editor(Profiles.current()); if (a === 'add') Profiles.editor(null, true); if (a.startsWith('sw:')) Profiles.switchTo(a.slice(3)); }));
         v.addEventListener('change', (e) => {
             const el = e.target.closest('[data-set]'); if (!el) return;
@@ -1042,6 +1089,7 @@ const Pages = (() => {
             refresh();
             $('#islandOn').addEventListener('change', (e) => { DarcamBridge.island.setEnabled(e.target.checked); UI.toast(e.target.checked ? 'Dynamic Island on' : 'Dynamic Island off'); });
             $('#overlayBtn').addEventListener('click', () => DarcamBridge.island.requestOverlay());
+            $('#islandStyleBtn').addEventListener('click', () => IslandStyle.open());
             $('#ilogBtn').addEventListener('click', () => {
                 const l = DarcamBridge.island.log();
                 const names = { '-1': 'unstarted', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'cued' };

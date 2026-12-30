@@ -81,6 +81,7 @@ const ICONS = {
     volumeLow: '<path d="M11 5 6.6 8.6H3.5v6.8h3.1L11 19z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/>',
     volumeMute: '<path d="M11 5 6.6 8.6H3.5v6.8h3.1L11 19z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
     chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    chevronUp: '<path d="M6 15l6-6 6 6"/>',
     chevronLeft: '<path d="m15 18-6-6 6-6"/>',
     chevronRight: '<path d="m9 18 6-6-6-6"/>',
     more: '<circle fill="currentColor" stroke="none" cx="5" cy="12" r="1.7"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.7"/><circle fill="currentColor" stroke="none" cx="19" cy="12" r="1.7"/>',
