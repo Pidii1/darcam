@@ -15,7 +15,7 @@ const InnerTube = (() => {
     const enabled = () => true;
     const direct = () => viaElectron() || isCap();
 
-    const RELAY = 'https://darcam-vercel.vercel.app/yt.php';
+    const RELAY = 'https://darcam.vercel.app/yt.php';
     async function viaRelay(url, kind, endpoint, payload) {
         const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: kind, endpoint, body: payload }) });
         if (r.status === 404) throw new Error('yt.php is missing on this server');

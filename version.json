@@ -1,16 +1,15 @@
 {
-  "version": "3.6.7",
+  "version": "3.6.9",
   "notes": [
+    "Home is tidier: Song mixes at the top and Recently played right under it (the small grid of shortcuts is gone)",
+    "Song mixes at the top of Home, like YouTube Music: songs picked from what you play, then YouTube Music's song mixes. Swipe for more, or press Play all",
+    "The Darcam website moved to darcam.vercel.app: the apps now use the new address",
     "Hold a song on your phone (or right-click on a computer) to open its menu: add to playlist, queue, like and more",
     "Jam: every song in the Jam now has a … menu, so you can add a friend's song to your playlist",
     "Ambient mode: the music video plays softly in the background, a cleaner clock and a straight progress line",
-    "Lyrics stay in time with music videos: Darcam plays the song's own audio (no intro or talking) and keeps the music video for the Video tab. You can turn this off in Settings → Playback & lyrics",
-    "New Ambient mode: a stage screen with a big glass clock, a 3D row of covers, what's next on the left, the lyrics on the right and a curved progress line",
-    "Windows: the Dynamic Island no longer shows a dark box around it",
-    "Browser version on Windows and Android: Settings → This device now downloads the real app instead of adding a web shortcut",
-    "Fixed: the Video tab was black in the browser version"
+    "Lyrics stay in time with music videos: Darcam plays the song's own audio (no intro or talking) and keeps the music video for the Video tab. You can turn this off in Settings → Playback & lyrics"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.6.7/Darcam-3_6_7.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.6.9/Darcam-3_6_9.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

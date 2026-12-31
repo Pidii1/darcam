@@ -389,3 +389,26 @@ html[data-theme="light"] .set-tab-ic { background: rgba(122,12,46,.07); }
 .amb-arc .bg { stroke-width: 4; } .amb-arc .fg { stroke-width: 4; }
 .amb-arcwrap { height: 40px; }
 .amb-cur, .amb-dur { bottom: -4px; }
+
+/* ===== 3.6.8 Song mixes (top of Home) ===== */
+.smix .sec-head { display: flex; align-items: center; justify-content: space-between; }
+.smix-all { border-radius: 99px; gap: 6px; }
+.smix-all svg { width: 15px; height: 15px; }
+.smix-row { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 32px) / 3); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; }
+.smix-row::-webkit-scrollbar { display: none; }
+.smix-col { scroll-snap-align: start; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.smix-item { display: flex; align-items: center; gap: 12px; padding: 6px 4px 6px 6px; border-radius: 12px; cursor: pointer; min-width: 0; transition: background .15s; }
+.smix-item:hover { background: rgba(255,255,255,.06); }
+.smix-item.is-current .smix-t b { color: var(--accent); }
+.smix-art { flex: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; }
+.smix-art img { width: 100%; height: 100%; object-fit: cover; }
+.smix-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.smix-t b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smix-t small { font-size: 13px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smix-item .icon-btn { flex: none; opacity: .75; }
+@media (max-width: 1100px) { .smix-row { grid-auto-columns: calc((100% - 16px) / 2); } }
+@media (max-width: 720px) {
+  .smix-row { grid-auto-columns: 88%; gap: 10px; margin-right: -16px; padding-right: 16px; }
+  .smix-art { width: 56px; height: 56px; }
+}
+html[data-theme="light"] .smix-item:hover { background: rgba(122,12,46,.06); }

@@ -176,7 +176,7 @@ const Friends = (() => {
         document.getElementById('tbTitle').textContent = 'Friends';
         const v = document.getElementById('view');
         if (!Site.api('friends.php')) {
-            v.innerHTML = `<div class="page"><h1 class="page-h">Friends</h1><div class="empty big">${ic('users')}<p>Friends need your Darcam website</p><small>Add it in Settings → Sharing & Jam (for example darcam-vercel.vercel.app).</small><a class="btn primary" href="#/settings">Open Settings</a></div></div>`;
+            v.innerHTML = `<div class="page"><h1 class="page-h">Friends</h1><div class="empty big">${ic('users')}<p>Friends need your Darcam website</p><small>Add it in Settings → Sharing & Jam (for example darcam.vercel.app).</small><a class="btn primary" href="#/settings">Open Settings</a></div></div>`;
             hydrateIcons(v); return;
         }
         v.innerHTML = `<div class="page"><h1 class="page-h">Friends</h1><p class="muted">Loading…</p></div>`;

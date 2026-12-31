@@ -2,7 +2,7 @@
    car mode, Bahasa Melayu, story pictures, and playlist clean-up (duplicates, merge, smart playlists). */
 'use strict';
 
-const APP_VERSION = '3.6.7';
+const APP_VERSION = '3.6.9';
 const isCap = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const capPlugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland) || null;
 async function getText(url) {
@@ -314,6 +314,7 @@ const I18n = (() => {
         'Lyrics sources': 'Sumber lirik', 'Darcam asks all of them and uses the first one, from the top, that has timed lyrics': 'Darcam tanya semua dan guna yang pertama, dari atas, yang ada lirik ikut masa', 'Lines, sometimes word by word': 'Baris, kadang-kadang ikut perkataan', 'Word by word': 'Ikut perkataan', 'Word by word, from the community': 'Ikut perkataan, dari komuniti', 'Lines · strong for Asian songs': 'Baris · kuat untuk lagu Asia', 'Plain lyrics from YouTube Music': 'Lirik biasa dari YouTube Music', 'Plain lyrics': 'Lirik biasa', 'Move up': 'Naik', 'Move down': 'Turun', 'Keep at least one source': 'Kekalkan sekurang-kurangnya satu sumber',
         'You & friends': 'Anda & rakan', 'Profile, Jam, backup': 'Profil, Jam, sandaran', 'Appearance': 'Rupa', 'Theme, colour, language': 'Tema, warna, bahasa', 'Playback & lyrics': 'Main lagu & lirik', 'Crossfade, sound, lyrics': 'Crossfade, bunyi, lirik', 'This device': 'Peranti ini', 'Island, window, alerts': 'Island, tetingkap, pemberitahuan', 'Updates & about': 'Kemas kini & perihal', 'Version, advanced': 'Versi, lanjutan', 'Now playing': 'Sedang dimainkan',
         'Song audio for music videos': 'Audio lagu untuk music video', "Plays the song's own audio instead of the music video's, so there's no intro or talking and the lyrics stay in time. The Video tab still shows the music video.": 'Main audio lagu itu sendiri, bukan audio music video, jadi tiada intro atau cakap-cakap dan lirik kekal ikut masa. Tab Video masih tunjuk music video.',
+        'Song mixes': 'Campuran lagu', 'Play all': 'Main semua',
         'Sound': 'Bunyi', 'Sound style': 'Gaya bunyi', 'No effects': 'Tiada kesan', 'Bass boost': 'Bass kuat', 'Strong bass, clear vocals': 'Bass kuat, vokal jelas', 'Clear vocals': 'Vokal jelas', 'Easier to hear the words': 'Lebih mudah dengar lirik',
         'Low volume': 'Volume rendah', 'Details stay clear when quiet': 'Butiran kekal jelas bila perlahan', 'Concert': 'Konsert', 'Like a big hall': 'Macam dewan besar', 'Moves around you · use headphones': 'Bergerak sekeliling anda · guna fon kepala',
         'Old tape, softer top': 'Pita lama, bunyi tinggi lembut', 'Slowed + reverb': 'Perlahan + gema', 'Slower and dreamy': 'Lebih perlahan dan mengkhayalkan', 'Sped up': 'Dilajukan', 'Faster and higher': 'Lebih laju dan tinggi', 'Fastest and highest': 'Paling laju dan tinggi',

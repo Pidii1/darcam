@@ -484,6 +484,46 @@ const Catalog = (() => {
         LS.set(SV_KEY, map);
         return found || null;
     }
+
+    // "Song mixes" for the top of Home, like YouTube Music: songs picked from what you've been playing,
+    // then YouTube Music's own song mixes for Malaysia.
+    const playsTxt = (n) => !n ? '' : n >= 1e9 ? (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B plays' : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M plays' : n >= 1e3 ? Math.round(n / 1e3) + 'K plays' : n + ' plays';
+    async function itHomeMixes() {
+        const j = await itGet('music', 'browse', { browseId: 'FEmusic_home' }, 6 * 3600e3);
+        const shelves = IT.all(j, 'musicCarouselShelfRenderer');
+        const sh = shelves.find((x) => (x.contents || []).some((c) => c.musicResponsiveListItemRenderer)); if (!sh) return [];
+        const out = [];
+        sh.contents.forEach((c) => {
+            const it = c.musicResponsiveListItemRenderer; if (!it) return;
+            const vid = (it.playlistItemData && it.playlistItemData.videoId) || (IT.first(it.flexColumns, 'watchEndpoint') || {}).videoId; if (!vid) return;
+            const cols = (it.flexColumns || []).map((x) => x.musicResponsiveListItemFlexColumnRenderer && x.musicResponsiveListItemFlexColumnRenderer.text);
+            const runs = (cols[1] && cols[1].runs) || [];
+            const artRun = runs.find((r) => r.navigationEndpoint && r.navigationEndpoint.browseEndpoint) || runs[0] || {};
+            const artist = artRun.text || '', chId = artRun.navigationEndpoint && artRun.navigationEndpoint.browseEndpoint ? artRun.navigationEndpoint.browseEndpoint.browseId : '';
+            const playsRun = runs.map((r) => r.text).find((x) => /plays|views|tontonan/i.test(x)) || '';
+            const ths = IT.all(it.thumbnail, 'thumbnails').flat(); const img = ths.length ? ths[ths.length - 1].url : '';
+            const sn = { title: IT.text(cols[0]), channelTitle: artist + ' - Topic', channelId: chId, description: '', thumbnails: ytThumbs(vid) };
+            const t = toTrack(vid, sn, {}); t.artists = [{ name: artist, id: chId }]; t.topic = true;
+            if (img) { t.cover = IT.https(img).replace(/=w\d+-h\d+.*$/, '=w226-h226-l90-rj'); t.cover_lg = IT.bigImg(img); t.album = { name: artist, images: [{ url: t.cover }] }; }
+            t.plays = playsRun; out.push(t);
+        });
+        return out;
+    }
+    async function songMixes() {
+        const seeds = [], seen = new Set();
+        const hist = Store.recent().concat(Store.liked()).map(normalize).filter((t) => t && t.name && !seen.has(t.id) && seen.add(t.id));
+        seeds.push(...hist.slice(0, 2));
+        const lists = await Promise.all([
+            ...seeds.map((t) => Catalog.radio(t, { exclude: hist.map((h) => h.id) }).catch(() => [])),
+            itHomeMixes().catch(() => []),
+        ]);
+        const mine = lists.slice(0, seeds.length), yt = lists[seeds.length] || [];
+        const out = [], got = new Set(hist.slice(0, 20).map((t) => t.id));
+        for (let k = 0; k < 12; k++) for (const L of mine) { const t = L[k]; if (t && !got.has(t.id)) { got.add(t.id); out.push(t); } }   // your mix first, mixed together
+        for (const t of yt) { if (out.length >= 20) break; if (!got.has(t.id)) { got.add(t.id); out.push(t); } }
+        out.forEach((t) => { if (!t.plays && t.views) t.plays = playsTxt(t.views); });
+        return out.slice(0, 20);
+    }
     async function itPlaylist(playlistId, { max = 100 } = {}) {
         const bid = /^VL/.test(playlistId) ? playlistId : 'VL' + playlistId;
         const j = await itGet('music', 'browse', { browseId: bid }, 6 * H);
@@ -583,7 +623,7 @@ const Catalog = (() => {
             if (!top) top = artists.find((a) => real(a) && (nrm(a.name) === nq || (nq.length > 3 && nrm(a.name).startsWith(nq))));
             return { top: top || songs[0] || tracks[0] || null, songs: songs.length ? songs : tracks, videos, artists, playlists, all: tracks };
         },
-        songVersion,
+        songVersion, songMixes,
         songVersionCached(t) { const id = t && (t.youtube_id || t.id); const m = LS.get(SV_KEY, {}); return id && m[id] ? m[id] : null; },
         async searchSongs(q) {
             const tr = fixSwaps((await songQuery(q)).tracks);

@@ -54,11 +54,12 @@ const Pages = (() => {
                 <header class="home-head">
                     <h1>${greeting()}</h1>
                 </header>
-                ${quick.length ? `<div class="quick-grid">${quick.map((t, i) => quickItem(t, qid, i)).join('')}</div>`
+                <section class="sec smix" id="secSongMix"><div class="sec-head"><h2>Song mixes</h2></div>${UI.skeletonList(4)}</section>
+                ${recent.length ? UI.section('Recently played', UI.tileRow(recent.slice(0, 16), { type: 'recent', name: 'Recently played' })) : ''}
+                ${quick.length ? ''
                     : `<div class="welcome glass-soft"><div class="welcome-mark">${LOGO_SVG}</div><div><h3>Welcome to Darcam</h3><p>No account, no login. Search for a song, press play, and all your playlists stay on this device.</p><a class="btn primary" href="#/search">${ic('search')}<span>Search songs</span></a></div></div>`}
                 <div id="secMix">${Object.keys(Stats.data.days).length || Store.liked().length ? UI.section('Mixed for you', UI.skeletonRow(6)) : ''}</div>
                 <section class="sec" id="secTop"><div class="sec-head"><h2>Top 10 Malaysia</h2></div><div class="top10">${UI.skeletonList(10)}</div></section>
-                ${recent.length ? UI.section('Recently played', UI.tileRow(recent.slice(0, 16), { type: 'recent', name: 'Recently played' })) : ''}
                 <div id="secForYou"></div>
                 <div id="secArtists"></div>
                 <section class="sec" id="secTrend"><div class="sec-head"><h2>Trending in Malaysia</h2></div>${UI.skeletonRow()}</section>
@@ -76,6 +77,20 @@ const Pages = (() => {
                 fill(sel, `<div class="sec-head"><h2>${esc(title)}</h2></div>` + html);
             } catch (e) { if (alive(tok)) fill(sel, `<div class="sec-head"><h2>${esc(title)}</h2></div>` + errBox(e)); }
         };
+        // Song mixes: columns of four songs you swipe through, like YouTube Music
+        (async () => {
+            const box = $('#secSongMix'); if (!box) return;
+            let tr = []; try { tr = await Catalog.songMixes(); } catch (e) {}
+            if (!alive(tok) || !box.isConnected) return;
+            if (!tr.length) { box.remove(); return; }
+            const src = { type: 'mix', name: 'Song mixes' }, lid = UI.regList(tr, src);
+            const row = (t, i) => `<div class="smix-item ${Player.current() && Player.current().id === t.id ? 'is-current' : ''}" data-list="${lid}" data-i="${i}" data-id="${esc(t.id)}" role="button" tabindex="0">
+                ${UI.art(T.cover(t), 'smix-art')}<span class="smix-t"><b>${esc(T.title(t))}</b><small>${esc(T.artist(t))}${t.plays ? ' • ' + esc(t.plays) : ''}</small></span>
+                <button class="icon-btn sm" data-act="more" aria-label="More">${ic('more')}</button></div>`;
+            const cols = []; for (let i = 0; i < tr.length; i += 4) cols.push(`<div class="smix-col">${tr.slice(i, i + 4).map((t, k) => row(t, i + k)).join('')}</div>`);
+            box.innerHTML = `<div class="sec-head"><h2>Song mixes</h2><button class="btn ghost sm smix-all" type="button">${ic('play')}<span>Play all</span></button></div><div class="smix-row">${cols.join('')}</div>`;
+            box.querySelector('.smix-all').onclick = () => Player.playList(tr, 0, src);
+        })();
         chartSec('#secTop', 'MY', 'Top 10 Malaysia', (tr) => {
             const top = tr.filter((t) => t.kind === 'song').concat(tr.filter((t) => t.kind !== 'song')).slice(0, 10);
             return `<div class="top10">${UI.trackList(top, { type: 'chart', name: 'Top 10 Malaysia' }, { rank: true, cls: 'cols' })}</div>`;
