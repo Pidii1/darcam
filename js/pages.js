@@ -999,10 +999,12 @@ const Pages = (() => {
                 <label class="set-row"><span><b>Keep playing when the window is closed</b><small>Darcam stays next to the clock. Right-click it there to quit.</small></span><input type="checkbox" class="switch" id="wTray"></label>
                 <label class="set-row"><span><b>Start with Windows</b><small>Open Darcam when you sign in</small></span><input type="checkbox" class="switch" id="wLogin"></label>
                 <label class="set-row"><span><b>Show what you play on Discord</b><small>“Listening to … on Darcam” on your Discord profile. Needs the Discord app open on this PC and a Darcam Application ID (below).</small></span><input type="checkbox" class="switch" id="wDiscord"></label>
-                <details class="adv"><summary>Discord Application ID</summary>
-                    <p class="muted small">One-time setup (free): open <b>discord.com/developers/applications</b> → <b>New Application</b> → name it <b>Darcam</b> → copy the <b>Application ID</b> and paste it here. The name you give it is what Discord shows (“Listening to Darcam”).</p>
-                    <input class="field sm" id="wDiscordId" inputmode="numeric" placeholder="e.g. 1234567890123456789" style="min-width:260px">
-                </details>
+                <div class="set-row dc-id"><span><b>Discord Application ID</b><small>Needed once. <button type="button" class="link" id="wDiscordHow">How do I get it?</button></small></span>
+                    <input class="field sm" id="wDiscordId" inputmode="numeric" placeholder="e.g. 1234567890123456789" aria-label="Discord Application ID"></div>
+                <div class="dc-how" id="wDiscordHelp" hidden><ol>
+                    <li>Open <b>discord.com/developers/applications</b> and sign in.</li>
+                    <li>Press <b>New Application</b> and name it <b>Darcam</b> (Discord shows this name: “Listening to Darcam”).</li>
+                    <li>Copy the <b>Application ID</b> and paste it above.</li></ol></div>
                 <div class="set-row" id="wDiscordRow"><span><b>Discord status</b><small id="wDiscordTxt">Checking…</small></span><button class="btn ghost sm" id="wDiscordTest">Test</button></div>
             </section>
             <section data-cat="you" class="set-group"><h3>Sharing &amp; Jam</h3>
@@ -1062,6 +1064,7 @@ const Pages = (() => {
                 setP({ discord: e.target.checked });
             });
             v.querySelector('#wDiscordId').addEventListener('change', (e) => { e.stopPropagation(); setP({ discordId: e.target.value }); });
+            const how = v.querySelector('#wDiscordHow'); if (how) how.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const h = v.querySelector('#wDiscordHelp'); h.hidden = !h.hidden; how.textContent = h.hidden ? 'How do I get it?' : 'Hide the steps'; });
             const dTxt = v.querySelector('#wDiscordTxt'), dWords = (st) => ({
                 off: 'Off. Turn on the switch above.', noid: 'Paste your Darcam Application ID above.', looking: 'Looking for the Discord app…',
                 nodiscord: 'Discord app not found. Open the Discord app on this PC (not the website). If Discord runs as administrator, run Darcam the same way.',
@@ -1086,8 +1089,7 @@ const Pages = (() => {
             const list = Lyrics.sources();
             box.innerHTML = list.map((x, i) => `<div class="ly-src ${x.on ? '' : 'off'}" data-src="${x.id}">
                 <span class="ly-src-n">${i + 1}</span><span class="ly-src-t"><b>${Lyrics.SOURCES[x.id]}</b><small>${I18n.t(Lyrics.SOURCE_INFO[x.id])}</small></span>
-                <button class="icon-btn sm" data-mv="-1" aria-label="${I18n.t('Move up')}" ${i ? '' : 'disabled'}>${ic('chevronUp')}</button>
-                <button class="icon-btn sm" data-mv="1" aria-label="${I18n.t('Move down')}" ${i < list.length - 1 ? '' : 'disabled'}>${ic('chevronDown')}</button>
+                <span class="ly-src-mv"><button class="icon-btn sm" data-mv="-1" aria-label="${I18n.t('Move up')}" ${i ? '' : 'disabled'}>${ic('chevronUp')}</button><button class="icon-btn sm" data-mv="1" aria-label="${I18n.t('Move down')}" ${i < list.length - 1 ? '' : 'disabled'}>${ic('chevronDown')}</button></span>
                 <input type="checkbox" class="switch" data-on ${x.on ? 'checked' : ''} aria-label="${Lyrics.SOURCES[x.id]}"></div>`).join('');
             hydrateIcons(box);
         };

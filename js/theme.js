@@ -32,6 +32,11 @@ const Theme = (() => {
         root.style.setProperty('--grad', `linear-gradient(135deg, ${a} 0%, ${b} 100%)`);
         root.style.setProperty('--grad-h', `linear-gradient(90deg, ${a}, ${b})`);
     }
+    // your own colour: a lighter one for text and a deeper one for the gradient are worked out from it
+    function customAccent(hex) {
+        const [r, g, b] = hexRgb(hex);
+        setAccent(hex, rgbHex(r + (255 - r) * 0.3, g + (255 - g) * 0.3, b + (255 - b) * 0.3), rgbHex(r * 0.78, g * 0.7, b * 0.75));
+    }
     // accent from the cover: brighten the cover colour until it reads well on both themes
     function fromCover() {
         const m = (getComputedStyle(root).getPropertyValue('--tint') || '').match(/(\d+)\D+(\d+)\D+(\d+)/);
@@ -50,6 +55,7 @@ const Theme = (() => {
         const cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.content = light ? 'light' : 'dark';
         if (s.accent === 'auto') fromCover();
         else if (s.accent === 'pink') ['--accent', '--accent-2', '--acc-rgb', '--accent-soft', '--grad', '--grad-h'].forEach((v) => root.style.removeProperty(v));
+        else if (/^#[0-9a-f]{6}$/i.test(s.accent || '')) customAccent(s.accent);
         else setAccent(...(ACCENTS[s.accent] || ACCENTS.pink).slice(1));
         document.body.style.zoom = ZOOM[s.size] || 1;
         document.body.classList.toggle('bold-text', !!s.bold);
@@ -68,10 +74,11 @@ const Theme = (() => {
         return `<section class="set-group" data-cat="look" id="lookGroup"><h3>Appearance</h3>
             <div class="set-row"><span><b>Theme</b><small>Dark, light or follow your device</small></span>
                 <div class="seg2" data-notr>${[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']].map(([k, n]) => `<button class="${s.mode === k ? 'on' : ''}" data-look-mode="${k}">${I18n.t(n)}</button>`).join('')}</div></div>
-            <div class="set-row look-acc"><span><b>Accent colour</b><small>Auto takes the colour from the song cover</small></span>
+            <div class="set-row look-acc"><span><b>Accent colour</b><small>A takes the colour from the song cover · + lets you pick any colour</small></span>
                 <div class="acc-sw">
                     <button class="acc auto ${s.accent === 'auto' ? 'on' : ''}" data-look-acc="auto" aria-label="${I18n.t('From the cover')}" title="${I18n.t('From the cover')}">A</button>
                     ${Object.entries(ACCENTS).map(([k, a]) => `<button class="acc ${s.accent === k ? 'on' : ''}" data-look-acc="${k}" style="--c:${a[1]}" aria-label="${I18n.t(a[0])}" title="${I18n.t(a[0])}"></button>`).join('')}
+                    <label class="acc custom ${/^#/.test(s.accent || '') ? 'on' : ''}" title="${I18n.t('Your own colour')}" style="${/^#/.test(s.accent || '') ? '--c:' + s.accent : ''}"><input type="color" data-look-custom value="${/^#/.test(s.accent || '') ? s.accent : '#ff2d87'}" aria-label="${I18n.t('Your own colour')}"><i>${ic('plus')}</i></label>
                 </div></div>
             <label class="set-row"><span><b>Display size</b><small>Make everything smaller or bigger</small></span>
                 <select class="field sm" data-look="size">${[['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Larger']].map(([k, n]) => `<option value="${k}" ${s.size === k ? 'selected' : ''}>${I18n.t(n)}</option>`).join('')}</select></label>
@@ -86,7 +93,12 @@ const Theme = (() => {
     }
     function bindSettings(v) {
         v.querySelectorAll('[data-look-mode]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); set({ mode: b.dataset.lookMode }); v.querySelectorAll('[data-look-mode]').forEach((x) => x.classList.toggle('on', x === b)); }));
-        v.querySelectorAll('[data-look-acc]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); set({ accent: b.dataset.lookAcc }); v.querySelectorAll('[data-look-acc]').forEach((x) => x.classList.toggle('on', x === b)); }));
+        const cust = v.querySelector('[data-look-custom]'), custL = cust && cust.closest('.acc');
+        v.querySelectorAll('[data-look-acc]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); set({ accent: b.dataset.lookAcc }); v.querySelectorAll('[data-look-acc]').forEach((x) => x.classList.toggle('on', x === b)); custL && custL.classList.remove('on'); }));
+        if (cust) {
+            const pick = (e) => { e.stopPropagation(); const c = cust.value; set({ accent: c }); custL.style.setProperty('--c', c); custL.classList.add('on'); v.querySelectorAll('[data-look-acc]').forEach((x) => x.classList.remove('on')); };
+            cust.addEventListener('input', pick); cust.addEventListener('change', pick); cust.addEventListener('click', (e) => e.stopPropagation());
+        }
         v.querySelectorAll('[data-look]').forEach((el) => el.addEventListener('change', (e) => { e.stopPropagation(); set({ [el.dataset.look]: el.type === 'checkbox' ? el.checked : el.value }); UI.toast('Saved'); }));
         v.querySelectorAll('[data-go]').forEach((el) => (el.onclick = () => { location.hash = el.dataset.go; }));
         const rx = v.querySelector('[data-relax]'); if (rx) rx.addEventListener('change', (e) => { e.stopPropagation(); Store.setSetting('relax', +rx.value); UI.toast('Saved'); });

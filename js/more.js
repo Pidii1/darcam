@@ -2,7 +2,7 @@
    car mode, Bahasa Melayu, story pictures, and playlist clean-up (duplicates, merge, smart playlists). */
 'use strict';
 
-const APP_VERSION = '3.7.3';
+const APP_VERSION = '3.7.5';
 const isCap = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const capPlugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland) || null;
 async function getText(url) {
@@ -316,6 +316,7 @@ const I18n = (() => {
         'Song audio for music videos': 'Audio lagu untuk music video', "Plays the song's own audio instead of the music video's, so there's no intro or talking and the lyrics stay in time. The Video tab still shows the music video.": 'Main audio lagu itu sendiri, bukan audio music video, jadi tiada intro atau cakap-cakap dan lirik kekal ikut masa. Tab Video masih tunjuk music video.',
         'Song mixes': 'Campuran lagu', 'Play all': 'Main semua',
         'Sound style': 'Gaya suara', 'Hear the original': 'Dengar asli', 'Reset all': 'Atur ulang semua', 'Effects': 'Efek', 'Reverb': 'Reverb', 'Slowed / sped up': 'Slowed / sped up', 'Changes the tempo and the pitch together.': 'Mengubah tempo dan nada sekaligus.', 'Speed and pitch': 'Kecepatan dan nada', 'Speed': 'Kecepatan', 'Pitch': 'Nada', 'Octave': 'Oktaf', 'Lower': 'Lebih rendah', 'Higher': 'Lebih tinggi', 'Original': 'Asli', 'Equalizer': 'Equalizer', 'Same loudness': 'Kenyaringan lagu', 'Each song as it is': 'Asli tiap lagu', 'Full': 'Penuh', 'Standard': 'Standar', 'Calm': 'Tenang', 'Night': 'Malam', 'Between songs': 'Antar lagu', 'Crossfade': 'Pudar antar lagu', 'Play on': 'Perangkat output', 'Follow Windows': 'Ikuti Windows', 'This phone': 'Phone ini', 'Every change is heard right away': 'Setiap perubahan terus kedengaran',
+        'Your own colour': 'Warna sendiri', 'A takes the colour from the song cover · + lets you pick any colour': 'A ambil warna dari cover lagu · + untuk pilih warna sendiri', 'How do I get it?': 'Macam mana nak dapat?', 'Hide the steps': 'Sorok langkah', 'Needed once.': 'Perlu sekali sahaja.',
         'Sound': 'Bunyi', 'Sound style': 'Gaya bunyi', 'No effects': 'Tiada kesan', 'Bass boost': 'Bass kuat', 'Strong bass, clear vocals': 'Bass kuat, vokal jelas', 'Clear vocals': 'Vokal jelas', 'Easier to hear the words': 'Lebih mudah dengar lirik',
         'Low volume': 'Volume rendah', 'Details stay clear when quiet': 'Butiran kekal jelas bila perlahan', 'Concert': 'Konsert', 'Like a big hall': 'Macam dewan besar', 'Moves around you · use headphones': 'Bergerak sekeliling anda · guna fon kepala',
         'Old tape, softer top': 'Pita lama, bunyi tinggi lembut', 'Slowed + reverb': 'Perlahan + gema', 'Slower and dreamy': 'Lebih perlahan dan mengkhayalkan', 'Sped up': 'Dilajukan', 'Faster and higher': 'Lebih laju dan tinggi', 'Fastest and highest': 'Paling laju dan tinggi',

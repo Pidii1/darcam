@@ -1,14 +1,15 @@
 {
-  "version": "3.7.3",
+  "version": "3.7.5",
   "notes": [
+    "Pick your own accent colour: press + in Settings → Appearance",
+    "Tidier settings: the lyrics sources and the Discord Application ID now sit in the list like every other setting",
+    "Sound: the sound style you pick stays white and easy to read, also under the mouse",
+    "A Sound button in the player bar on the computer (next to 1×)",
     "Fixed for real: the Dynamic Island on Windows and Android showed the song's cover in a box around it. The cover was being painted behind the whole island window; now it's only inside the island",
     "Windows: the Dynamic Island no longer shows a dark box around it (Windows 11 was adding a frame to the island's window)",
-    "New Sound page, like Auvalys: every change is heard right away while the song plays",
-    "Pitch that doesn't change the speed, an Octave switch, and Slowed / sped up as its own slider",
-    "Drag the equalizer curve, more presets, and hold \"Hear the original\" to compare",
-    "Same loudness (−14 to −23 LUFS), crossfade and autoplay, and pick the speaker or headphones to play on"
+    "New Sound page, like Auvalys: every change is heard right away while the song plays"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.7.3/Darcam-3_7_3.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.7.5/Darcam-3_7_5.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }
