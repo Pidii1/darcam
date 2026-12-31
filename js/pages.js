@@ -881,6 +881,54 @@ const Pages = (() => {
     }
 
     // ================= SETTINGS =================
+
+    // ---- Settings in categories: side tabs on a big screen, a row of tabs on a phone ----
+    const SET_CATS = [
+        ['you', 'user', 'You & friends', 'Profile, Jam, backup'],
+        ['look', 'palette', 'Appearance', 'Theme, colour, language'],
+        ['play', 'music', 'Playback & lyrics', 'Crossfade, sound, lyrics'],
+        ['device', 'monitor', 'This device', 'Island, window, alerts'],
+        ['about', 'info', 'Updates & about', 'Version, advanced'],
+    ];
+    function settingsTabs(v) {
+        const page = v.querySelector('.page.settings'); if (!page) return;
+        const groups = [...page.querySelectorAll('section.set-group[data-cat]')];
+        const about = page.querySelector('footer.about');
+        const wrap = document.createElement('div'); wrap.className = 'set-wrap';
+        const nav = document.createElement('nav'); nav.className = 'set-nav'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Settings sections');
+        const panes = document.createElement('div'); panes.className = 'set-panes';
+        SET_CATS.forEach(([id, icon, name, sub]) => {
+            const b = document.createElement('button'); b.className = 'set-tab'; b.dataset.cat = id; b.setAttribute('role', 'tab');
+            b.innerHTML = `<span class="set-tab-ic">${ic(icon)}</span><span class="set-tab-t"><b>${esc(I18n.t ? I18n.t(name) : name)}</b><small>${esc(I18n.t ? I18n.t(sub) : sub)}</small></span>`;
+            nav.appendChild(b);
+            const pane = document.createElement('div'); pane.className = 'set-pane'; pane.dataset.cat = id;
+            pane.innerHTML = `<h2 class="set-pane-h">${esc(I18n.t ? I18n.t(name) : name)}</h2>`;
+            groups.filter((g) => g.dataset.cat === id).forEach((g) => pane.appendChild(g));
+            if (id === 'about' && about) pane.appendChild(about);
+            panes.appendChild(pane);
+        });
+        // Sound sits with Playback, where people look for it
+        const snd = panes.querySelector('[data-go="#/sound"]'), pb = panes.querySelector('.set-pane[data-cat="play"] section.set-group');
+        if (snd && pb) { const h3 = pb.querySelector('h3'); (h3 || pb.firstChild).after(snd); }
+        wrap.append(nav, panes);
+        const h = page.querySelector('.page-h'); h ? h.after(wrap) : page.prepend(wrap);
+        const show = (id) => {
+            nav.querySelectorAll('.set-tab').forEach((b) => { const on = b.dataset.cat === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+            panes.querySelectorAll('.set-pane').forEach((p) => { p.hidden = p.dataset.cat !== id; });
+            try { sessionStorage.setItem('dc_set_cat', id); } catch (e) {}
+        };
+        nav.addEventListener('click', (e) => {
+            const b = e.target.closest('.set-tab'); if (!b) return;
+            show(b.dataset.cat);
+            b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+            if (innerWidth < 900) { const top = wrap.getBoundingClientRect().top + view().scrollTop - 70; if (view().scrollTop > top) view().scrollTo({ top, behavior: 'smooth' }); }
+        });
+        // a category with nothing to show on this device (all of it hidden) has no tab
+        const tidy = () => SET_CATS.forEach(([id]) => { const any = [...panes.querySelector(`.set-pane[data-cat="${id}"]`).children].some((c) => c.matches('section') && !c.hidden || c.matches('footer')); nav.querySelector(`[data-cat="${id}"]`).hidden = !any; });
+        tidy(); setTimeout(tidy, 400); setTimeout(tidy, 1500);
+        let first = 'you'; try { first = sessionStorage.getItem('dc_set_cat') || 'you'; } catch (e) {}
+        show(SET_CATS.some((c) => c[0] === first) ? first : 'you');
+    }
     function settings() {
         setTitle('Settings');
         const s = Store.settings;
@@ -888,7 +936,7 @@ const Pages = (() => {
         const langs = [['en', 'English'], ['ms', 'Malay'], ['id', 'Indonesian'], ['zh-CN', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['ta', 'தமிழ்'], ['ar', 'العربية']];
         render(`<div class="page settings">
             <h1 class="page-h">Settings</h1>
-            <section class="set-group"><h3>Profile</h3>
+            <section data-cat="you" class="set-group"><h3>Profile</h3>
                 <div class="pf-card">${Profiles.avatarHTML(Profiles.current(), 'lg')}
                     <span class="pf-card-t"><b>${esc(Profiles.current().name)}</b><small>Your friends see this name and picture, and so does everyone in a Jam.</small></span>
                     <button class="btn ghost sm" data-pfs="edit">${ic('edit')}<span>Edit</span></button></div>
@@ -898,19 +946,20 @@ const Pages = (() => {
                 </div>
             </section>
             ${Theme.settingsHTML()}
-            <section class="set-group"><h3>Playback</h3>
+            <section data-cat="play" class="set-group"><h3>Playback</h3>
                 ${tog('autoplay', 'Autoplay', 'Play similar songs when the queue ends')}
+                <label class="set-row"><span><b>Song audio for music videos</b><small>Plays the song's own audio instead of the music video's, so there's no intro or talking and the lyrics stay in time. The Video tab still shows the music video.</small></span><input type="checkbox" class="switch" data-set="songAudio" ${s.songAudio !== false ? 'checked' : ''}></label>
                 <label class="set-row"><span><b>Crossfade</b><small>The next song fades in while the current one fades out</small></span>
                     <select class="field sm" data-set="crossfade">${[[0, 'Off'], [2, '2 s'], [4, '4 s'], [6, '6 s (default)'], [8, '8 s'], [10, '10 s'], [12, '12 s']].map(([v, n]) => `<option value="${v}" ${parseFloat(s.crossfade ?? 6) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
                 ${window.Direct && Direct.available() ? `<label class="set-row"><span><b>Play with</b><small>Direct audio: Darcam plays the sound itself, so the equalizer and sound styles work. YouTube player: the old way</small></span>
                     <select class="field sm" id="engineSel"><option value="direct" ${(s.engine || 'direct') === 'direct' ? 'selected' : ''}>Direct audio</option><option value="iframe" ${s.engine === 'iframe' ? 'selected' : ''}>YouTube player</option></select></label>` : ''}
                 <div class="set-row"><span><b>Car mode</b><small>Big buttons for when your phone is in a car holder</small></span><button class="btn ghost sm" data-sact="car">${ic('car')}<span>Open</span></button></div>
             </section>
-            <section class="set-group"><h3>Language</h3>
+            <section data-cat="look" class="set-group"><h3>Language</h3>
                 <div class="set-row"><span><b>App language</b><small>Song names and lyrics stay as they are</small></span>
                     <div class="seg2" data-notr>${[['en', 'English'], ['ms', 'Bahasa Melayu']].map(([k, n]) => `<button class="${I18n.lang === k ? 'on' : ''}" data-lang="${k}">${n}</button>`).join('')}</div></div>
             </section>
-            <section class="set-group"><h3>Lyrics</h3>
+            <section data-cat="play" class="set-group"><h3>Lyrics</h3>
                 ${tog('lyricsKaraoke', 'Karaoke effect', 'Fill the current line as it’s sung')}
                 ${tog('lyricsBlur', 'Focus on current line', 'Blur the lines further away, like Apple Music')}
                 ${tog('lyricsInNotif', 'Lyrics outside the app', 'Show the current line in the Dynamic Island and music notification')}
@@ -925,13 +974,13 @@ const Pages = (() => {
                 <div class="set-row ly-src-head"><span><b>Lyrics sources</b><small>Darcam asks all of them and uses the first one, from the top, that has timed lyrics</small></span></div>
                 <div class="ly-srcs" id="lySrcs"></div>
             </section>
-            <section class="set-group" id="islandGroup" hidden><h3>Dynamic Island</h3>
+            <section data-cat="device" class="set-group" id="islandGroup" hidden><h3>Dynamic Island</h3>
                 <label class="set-row"><span><b>Show Dynamic Island</b><small>Song and lyrics at the top of the screen when you leave Darcam</small></span><input type="checkbox" class="switch" id="islandOn"></label>
                 <div class="set-row"><span><b>Style</b><small>Shape, background, cover, visualizer, glow, position and more</small></span><button class="btn primary sm" id="islandStyleBtn">${ic('sparkle')}<span>Customize</span></button></div>
                 <div class="set-row"><span><b>Island log</b><small id="ilogTxt">Last buttons pressed in the island or notification</small></span><button class="btn ghost sm" id="ilogBtn">Show</button></div>
                 <div class="set-row" id="overlayRow" hidden><span><b>“Display over other apps” permission</b><small id="overlayTxt">Android needs this for the island</small></span><button class="btn primary sm" id="overlayBtn">Allow</button></div>
             </section>
-            <section class="set-group" id="winGroup" hidden><h3>Windows</h3>
+            <section data-cat="device" class="set-group" id="winGroup" hidden><h3>Windows</h3>
                 <label class="set-row"><span><b>Keep playing when the window is closed</b><small>Darcam stays next to the clock. Right-click it there to quit.</small></span><input type="checkbox" class="switch" id="wTray"></label>
                 <label class="set-row"><span><b>Start with Windows</b><small>Open Darcam when you sign in</small></span><input type="checkbox" class="switch" id="wLogin"></label>
                 <label class="set-row"><span><b>Show what you play on Discord</b><small>“Listening to … on Darcam” on your Discord profile. Needs the Discord app open on this PC and a Darcam Application ID (below).</small></span><input type="checkbox" class="switch" id="wDiscord"></label>
@@ -941,20 +990,20 @@ const Pages = (() => {
                 </details>
                 <div class="set-row" id="wDiscordRow"><span><b>Discord status</b><small id="wDiscordTxt">Checking…</small></span><button class="btn ghost sm" id="wDiscordTest">Test</button></div>
             </section>
-            <section class="set-group"><h3>Sharing &amp; Jam</h3>
+            <section data-cat="you" class="set-group"><h3>Sharing &amp; Jam</h3>
                 <label class="set-row"><span><b>Your Darcam website</b><small>${Site.onWeb() ? 'This website: ' + esc(Site.base()) : 'Where you put the web version (with yt.php and jam.php). Share links and Jam use it.'}</small></span>${Site.onWeb() ? '' : `<input class="field sm" id="siteIn" placeholder="example.com/darcam" value="${esc(localStorage.getItem('dc_site') || '')}" style="min-width:220px">`}</label>
                 <label class="set-row"><span><b>Your name</b><small>Friends see it in a Jam</small></span><input class="field sm" id="nameIn" maxlength="24" placeholder="Your name" value="${esc(localStorage.getItem('dc_name') || '')}"></label>
             </section>
-            <section class="set-group" id="notifGroup" ${window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? '' : 'hidden'}><h3>Notifications</h3>
+            <section data-cat="device" class="set-group" id="notifGroup" ${window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? '' : 'hidden'}><h3>Notifications</h3>
                 <label class="set-row"><span><b>New songs from artists you follow</b><small>A notification when an artist you follow releases a song (checked while Darcam is open or playing)</small></span><input type="checkbox" class="switch" id="notifNew" ${ReleaseNotify.on() ? 'checked' : ''}></label>
             </section>
-            <section class="set-group"><h3>Updates</h3>
+            <section data-cat="about" class="set-group"><h3>Updates</h3>
                 <div class="set-row"><span><b>Check for updates</b><small>${Site.base() ? 'From ' + esc(Site.base()) + 'version.json' : 'Set your Darcam website above first'}</small></span><button class="btn ghost sm" data-sact="update">Check now</button></div>
             </section>
-            <section class="set-group desk-only"><h3>Keyboard shortcuts</h3>
+            <section data-cat="device" class="set-group desk-only"><h3>Keyboard shortcuts</h3>
                 <div class="kbd-list">${Shortcuts.LIST.map(([k, d]) => `<div><span>${esc(d)}</span><kbd>${esc(k)}</kbd></div>`).join('')}</div>
             </section>
-            <section class="set-group"><h3>Your data</h3>
+            <section data-cat="you" class="set-group"><h3>Your data</h3>
                 <p class="muted small">Darcam has no accounts. Your playlists, likes and history stay on this device only. Make a backup to move them to another device.</p>
                 <div class="set-btns">
                     <button class="btn ghost" data-sact="export">${ic('download')}<span>Backup library</span></button>
@@ -964,10 +1013,19 @@ const Pages = (() => {
                 </div>
                 <input type="file" id="importPick" accept="application/json,text/plain,application/octet-stream,.json,.txt" hidden>
             </section>
-            <section class="set-group" id="installGroup" ${window.__dcInstall ? '' : 'hidden'}><h3>App</h3>
-                <div class="set-row"><span><b>Install Darcam</b><small>Open it from your home screen like a normal app</small></span><button class="btn primary sm" data-sact="install">Install</button></div>
-            </section>
-            <section class="set-group"><h3>Advanced</h3>
+            ${(() => {
+                // in a browser: Windows and Android get the real app (with sound effects), other devices can add the web app
+                const nat = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /Electron/i.test(navigator.userAgent);
+                if (nat) return '';
+                const ua = navigator.userAgent, win = /Windows/i.test(ua), andr = /Android/i.test(ua);
+                if (win || andr) return `<section data-cat="device" class="set-group" id="installGroup"><h3>App</h3>
+                    <div class="set-row"><span><b>Get the ${win ? 'Windows' : 'Android'} app</b><small>The full Darcam: sound styles, equalizer, Dynamic Island and music that keeps playing. The browser version can't change the sound.</small></span><a class="btn primary sm" data-app-dl="${win ? 'windows' : 'android'}" href="${win ? 'https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi' : 'https://github.com/Pidii1/darcam/releases/latest'}" target="_blank" rel="noopener">${ic('download')}<span>Download</span></a></div>
+                </section>`;
+                return `<section data-cat="device" class="set-group" id="installGroup" ${window.__dcInstall ? '' : 'hidden'}><h3>App</h3>
+                    <div class="set-row"><span><b>Install Darcam</b><small>Open it from your home screen like a normal app</small></span><button class="btn primary sm" data-sact="install">Install</button></div>
+                </section>`;
+            })()}
+            <section data-cat="about" class="set-group"><h3>Advanced</h3>
                 <div class="set-row"><span><b>Test search engine</b><small id="itResult">Checks search, autoplay, artist pages and charts</small></span><button class="btn ghost sm" data-sact="it-test">Test</button></div>
             </section>
             <footer class="about"><span class="about-mark">${LOGO_SVG}</span><div><b>darcam</b><small>Version ${APP_VERSION} · no account, no ads</small></div></footer>
@@ -1004,7 +1062,10 @@ const Pages = (() => {
         if (nn) nn.addEventListener('change', (e) => { e.stopPropagation(); ReleaseNotify.set(e.target.checked); const pl = window.Capacitor.Plugins.DarcamIsland; if (e.target.checked && pl && pl.requestNotifications) pl.requestNotifications().catch(() => {}); UI.toast('Saved'); });
         if (siteIn) siteIn.addEventListener('change', (e) => { e.stopPropagation(); Site.set(siteIn.value); UI.toast('Saved'); });
         if (nameIn) nameIn.addEventListener('change', (e) => { e.stopPropagation(); const n = nameIn.value.trim().slice(0, 24); if (n) Profiles.setName(n); UI.toast('Saved'); });
+        const andDl = v.querySelector('[data-app-dl="android"]');
+        if (andDl) fetch('version.json', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.android) andDl.href = j.android; }).catch(() => {});
         Theme.bindSettings(v);
+        settingsTabs(v);
         const drawSrc = () => {
             const box = v.querySelector('#lySrcs'); if (!box) return;
             const list = Lyrics.sources();

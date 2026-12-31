@@ -23,7 +23,7 @@
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         window.__dcInstall = e;
-        const g = $('#installGroup'); if (g) g.hidden = false;
+        const g = $('#installGroup'); if (g && g.querySelector('[data-sact="install"]')) g.hidden = false;
     });
 
     // Service worker (website only — the native apps don't need it)

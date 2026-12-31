@@ -98,6 +98,7 @@ const Player = (() => {
         if (!t || t.pending || !spare || !spare._ready) return false;
         const known = blocked()[t.id];
         if (known && (!t.youtube_id || t.youtube_id === t.id)) t.youtube_id = known;
+        if (Store.settings.songAudio !== false && !t._sv && !wantVideo()) { const sv = Catalog.songVersionCached(t); t._sv = 1; if (sv) { t.audioOf = t.youtube_id || t.id; t.youtube_id = sv; } }
         xf = { from: yt, to: spare, idx, track: t, dur: xfSecs(), phase: 'loading' };
         try { spare.setVolume(0); spare.mute(); spare.loadVideoById(t.youtube_id || t.id); } catch (e) { xf = null; return false; }
         return true;
@@ -256,6 +257,15 @@ const Player = (() => {
     }
     setInterval(() => { if (P.ready && yt && (P.playing || P.buffering)) { syncTime(); const d = yt.getDuration && yt.getDuration(); if (d) P.duration = d; } }, 400);
 
+    // the Video tab is open: play the music video itself
+    const wantVideo = () => { try { return typeof UI !== 'undefined' && UI.npOpen && UI.npMode === 'video'; } catch (e) { return false; } };
+    function useVideoVersion() {
+        const t = current(); if (!t || !t.audioOf || !yt) return false;
+        const pos = time(); t.youtube_id = t.audioOf; t.audioOf = null;
+        try { yt.loadVideoById(t.youtube_id, Math.max(0, pos)); } catch (e) {}
+        return true;
+    }
+
     // ---------- transport ----------
     // Imported songs only have a title + artist until first played
     const RES_KEY = 'dc_resolved';
@@ -302,8 +312,17 @@ const Player = (() => {
         P.buffering = true; P.playing = false;
         const known = blocked()[t.id];
         if (known && (!t.youtube_id || t.youtube_id === t.id)) t.youtube_id = known;
+        // a music video: play the song's own audio so the lyrics line up (the video stays for the Video tab)
+        if (Store.settings.songAudio !== false && !t._sv && !wantVideo()) {
+            t._sv = 1;
+            const sv = await Promise.race([Catalog.songVersion(t).catch(() => null), new Promise((r) => setTimeout(() => r(null), 1800))]);
+            if (current() !== t) return;
+            if (sv) { t.audioOf = t.youtube_id || t.id; t.youtube_id = sv; }
+        }
         const id = t.youtube_id || t.id;
         if (P.ready && yt) yt.loadVideoById(id); else pendingId = id;
+        // look up the next song's audio version now, so it starts right away
+        setTimeout(() => { const nx = P.queue[P.index + 1]; if (nx && !nx.pending && Store.settings.songAudio !== false) Catalog.songVersion(nx).catch(() => {}); }, 3000);
         Store.pushRecent(t);
         Bus.emit('track', t);
         Bus.emit('state', P);
@@ -575,7 +594,7 @@ const Player = (() => {
     }
 
     return {
-        state: P, current, time, boot,
+        state: P, current, time, boot, useVideoVersion,
         play, pause, toggle, seek, next, prev,
         playList, playNext, addToQueue, jump, removeAt, clearUpcoming, move, setRate, applyRate, effRate: eff,
         toggleShuffle, playSmart, resolvePending, cycleRepeat, setVolume, toggleMute,

@@ -357,6 +357,7 @@ const UI = (() => {
         if (!Player.current()) { toast('Pick a song first'); return; }
         if (mode) setMode(mode);
         npOpen = true;
+        if (npMode === 'video') { try { Player.useVideoVersion(); } catch (e) {} }
         const np = $('#np');
         np.classList.add('open'); np.setAttribute('aria-hidden', 'false');
         document.body.classList.add('np-open');
@@ -385,6 +386,7 @@ const UI = (() => {
         btns.forEach((b, i) => b.classList.toggle('on', i === idx));
         seg.style.setProperty('--i', idx);
         if (m === 'lyrics') setTimeout(() => Lyrics.tick(true), 60);
+        if (m === 'video' && npOpen) { try { Player.useVideoVersion(); } catch (e) {} }
         placeEngine();
         setTimeout(placeEngine, 380);
     }
@@ -557,7 +559,42 @@ const UI = (() => {
     }
     window.__dcBack = phoneBack;
 
+    // hold a song for a moment on a phone (or right-click on a computer) → the same menu as "…"
+    function bindHold() {
+        const pick = (el) => {
+            if (!el || !el.closest || el.closest('#menu, .modal, input, textarea, select')) return null;
+            const row = el.closest('[data-list][data-i]');
+            if (row) { const L = lists.get(row.dataset.list); const t = L && L.tracks[+row.dataset.i]; if (t) return { anchor: row, t, ctx: { playlistId: L.source && L.source.type === 'playlist' ? L.source.id : null } }; }
+            const jr = el.closest('.jam-row[data-i], .jam-now');
+            if (jr && typeof Jam !== 'undefined' && Jam.item) { const q = Jam.item(jr.classList.contains('jam-now') ? -1 : +jr.dataset.i); if (q) return { anchor: jr, t: Jam.jamTrack(q), ctx: {} }; }
+            if (el.closest('#bar') && !el.closest('button, [data-range], .range') && Player.current()) return { anchor: $('#bar'), t: Player.current(), ctx: { np: true } };
+            if (el.closest('.np-art, .np-meta-text') && Player.current()) return { anchor: el.closest('.np-art, .np-meta-text'), t: Player.current(), ctx: { np: true } };
+            return null;
+        };
+        let tm = 0, sx = 0, sy = 0, firedAt = 0;
+        document.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 1) { clearTimeout(tm); return; }
+            const hit = pick(e.target); if (!hit) return;
+            sx = e.touches[0].clientX; sy = e.touches[0].clientY; clearTimeout(tm);
+            hit.anchor.classList.add('holding');
+            tm = setTimeout(() => { hit.anchor.classList.remove('holding'); firedAt = Date.now(); try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} trackMenu(hit.anchor, hit.t, hit.ctx); }, 480);
+            const stop = () => { clearTimeout(tm); hit.anchor.classList.remove('holding'); };
+            const mv = (ev) => { const p = ev.touches[0]; if (Math.hypot(p.clientX - sx, p.clientY - sy) > 10) { stop(); off(); } };
+            const end = () => { stop(); off(); };
+            const off = () => { document.removeEventListener('touchmove', mv); document.removeEventListener('touchend', end); document.removeEventListener('touchcancel', end); };
+            document.addEventListener('touchmove', mv, { passive: true }); document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+        }, { passive: true });
+        // the tap that ends a hold doesn't also play the song
+        document.addEventListener('click', (e) => { if (Date.now() - firedAt < 700) { e.preventDefault(); e.stopPropagation(); firedAt = 0; } }, true);
+        document.addEventListener('contextmenu', (e) => {
+            const hit = pick(e.target); if (!hit) return;
+            e.preventDefault();
+            if (Date.now() - firedAt < 900) return;                     // a phone's hold already opened it
+            trackMenu(mobile() ? hit.anchor : { x: e.clientX, y: e.clientY }, hit.t, hit.ctx);
+        });
+    }
     function bind() {
+        bindHold();
         hydrateIcons();
         $$('[data-logo]').forEach((e) => (e.innerHTML = LOGO_SVG));
 

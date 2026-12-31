@@ -105,7 +105,7 @@ const Direct = (() => {
     class HybridEngine {
         constructor(slotId, events) {
             this.ev = events || {}; this.mount = document.getElementById(slotId);
-            this.slot = this.mount.parentElement;
+            this.slot = this.mount.parentElement; this.slot.classList.add('hy');
             this.v = document.createElement('video'); this.v.className = 'dv'; this.v.muted = true; this.v.playsInline = true; this.v.preload = 'none';
             this.slot.appendChild(this.v);
             this.a = this.makeAudio();

@@ -65,7 +65,7 @@ const Theme = (() => {
 
     function settingsHTML() {
         const s = get();
-        return `<section class="set-group" id="lookGroup"><h3>Appearance</h3>
+        return `<section class="set-group" data-cat="look" id="lookGroup"><h3>Appearance</h3>
             <div class="set-row"><span><b>Theme</b><small>Dark, light or follow your device</small></span>
                 <div class="seg2" data-notr>${[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']].map(([k, n]) => `<button class="${s.mode === k ? 'on' : ''}" data-look-mode="${k}">${I18n.t(n)}</button>`).join('')}</div></div>
             <div class="set-row look-acc"><span><b>Accent colour</b><small>Auto takes the colour from the song cover</small></span>

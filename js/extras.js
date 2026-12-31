@@ -522,7 +522,7 @@ const Karaoke = (() => {
             if (b.dataset.k === 'close') close();
             if (b.dataset.k === 'toggle') Player.toggle();
         });
-        if (!opts.relax) { try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {} }
+        try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
         document.addEventListener('fullscreenchange', onFs);
         document.addEventListener('keydown', onKey, true);
         lastKey = '';
@@ -582,70 +582,149 @@ const Karaoke = (() => {
 // the big cover, a clock and the current lyric line. Controls hide when you stop moving.
 // =====================================================================
 const Ambient = (() => {
-    let el = null, raf = 0, lastKey = '', idle = 0, cols = ['#ff2d87', '#e5243b', '#3a0d1d'], blobs = [];
-    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    // A big "stage" screen for a TV, a desk or a party: the cover in a 3D row with the songs before and after it,
+    // a huge glassy clock, what's next on the left, the lyrics on the right and a curved progress line.
+    let el = null, raf = 0, lastKey = '', lastQ = '', idle = 0, cols = ['#ff2d87', '#e5243b', '#3a0d1d'], blobs = [], lastLy = '', arcLen = 0;
+    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    const yt = (src) => /i\.ytimg\.com\/vi\/[^/]+\/(hq|sd)default/.test(src || '');
     function colours(src) {
         const i = new Image(); i.crossOrigin = 'anonymous';
-        i.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, px = []; for (let k = 0; k < d.length; k += 4) { const r = d[k], g = d[k + 1], b = d[k + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); px.push([r, g, b, mx ? (mx - mn) / mx * mx : 0]); } px.sort((a, b) => b[3] - a[3]); const h = (p, f = 1) => `rgb(${Math.round(p[0] * f)},${Math.round(p[1] * f)},${Math.round(p[2] * f)})`; cols = [h(px[0]), h(px[Math.floor(px.length * 0.15)]), h(px[0], 0.25)]; } catch (e) {} };
+        i.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, px = []; for (let k = 0; k < d.length; k += 4) { const r = d[k], g = d[k + 1], b = d[k + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); px.push([r, g, b, mx ? (mx - mn) / mx * mx : 0]); } px.sort((a, b) => b[3] - a[3]); const h = (p, f = 1) => `rgb(${Math.round(p[0] * f)},${Math.round(p[1] * f)},${Math.round(p[2] * f)})`; cols = [h(px[0]), h(px[Math.floor(px.length * 0.15)]), h(px[0], 0.25)]; if (el) { el.style.setProperty('--c1', cols[0]); el.style.setProperty('--c2', cols[1]); } } catch (e) {} };
         i.src = src;
     }
+    const card = (t, k) => { const src = T.coverLg(t) || T.cover(t); return `<div class="amb-fc ${k === 0 ? 'amb-art cur' : ''} ${yt(src) ? 'yt' : ''}" data-k="${k}" style="--k:${k};background-image:url('${esc(src)}')"></div>`; };
     function open(opts = {}) {
         const t = Player.current();
         if (!t) { Bus.emit('toast', { msg: 'Play a song first' }); return; }
         if (el) return;
-        el = document.createElement('div'); el.className = 'amb' + (opts.relax ? ' relax' : '');
-        el.innerHTML = `<canvas class="amb-cv"></canvas>
-            <div class="amb-clock"></div><div class="amb-date"></div>
-            <div class="amb-mid"><img class="amb-art" alt=""><div class="amb-meta"><b></b><span></span></div><div class="amb-line"></div></div>
-            <div class="amb-ui"><button class="amb-btn" data-a="close" aria-label="Exit ambient mode">${ic('x')}</button>
-                <div class="amb-ctl"><button class="amb-btn" data-a="prev" aria-label="Previous">${ic('prev')}</button><button class="amb-btn big" data-a="toggle" aria-label="Play or pause"></button><button class="amb-btn" data-a="next" aria-label="Next">${ic('next')}</button></div>
-                <div class="amb-bar"><i></i></div></div>`;
+        el = document.createElement('div'); el.className = 'amb stage' + (opts.relax ? ' relax' : '');
+        el.innerHTML = `<canvas class="amb-cv"></canvas><div class="amb-photo"></div><div class="amb-vid"></div><div class="amb-edge"></div><div class="amb-grain"></div>
+            <div class="amb-date"></div><div class="amb-clock"></div>
+            <aside class="amb-left"><div class="amb-now"><span class="amb-now-art"></span><span class="amb-now-t"><b></b><small></small></span><span class="amb-eq"><i></i><i></i><i></i></span></div>
+                <h4>${esc(I18n.t ? I18n.t('Up next') : 'Up next')}</h4><small class="amb-left-sub"></small><div class="amb-upn"></div></aside>
+            <aside class="amb-lyr"></aside>
+            <div class="amb-mid"><div class="amb-flow"></div><div class="amb-meta"><b></b><span></span></div><div class="amb-line"></div></div>
+            <div class="amb-arcwrap"><span class="amb-cur">0:00</span><svg class="amb-arc" viewBox="0 0 1000 70" preserveAspectRatio="none"><path class="bg" d="M4 35 L996 35"/><path class="fg" d="M4 35 L996 35"/></svg><i class="amb-knob"></i><span class="amb-dur">0:00</span></div>
+            <div class="amb-ui"><div class="amb-ctl"><button class="amb-btn sm" data-a="shuffle" aria-label="Shuffle">${ic('shuffle')}</button><button class="amb-btn" data-a="prev" aria-label="Previous">${ic('prev')}</button><button class="amb-btn big" data-a="toggle" aria-label="Play or pause"></button><button class="amb-btn" data-a="next" aria-label="Next">${ic('next')}</button><button class="amb-btn sm" data-a="like" aria-label="Like"></button></div>
+                <button class="amb-btn amb-x" data-a="close" aria-label="Exit ambient mode">${ic('x')}</button></div>`;
         document.body.appendChild(el);
         el.addEventListener('click', (e) => {
             const b = e.target.closest('[data-a]'); wake();
+            const c = e.target.closest('.amb-fc[data-k]'); if (c && !b) { const k = +c.dataset.k; if (k > 0) for (let n = 0; n < k; n++) Player.next(); else if (k < 0) Player.prev(); return; }
             if (!b) return; const a = b.dataset.a;
             if (a === 'close') close(); else if (a === 'toggle') Player.toggle(); else if (a === 'next') Player.next(); else if (a === 'prev') Player.prev();
+            else if (a === 'shuffle') { try { Player.toggleShuffle ? Player.toggleShuffle() : document.querySelector('[data-action="shuffle"]').click(); } catch (er) {} }
+            else if (a === 'like') { const cur = Player.current(); if (cur) { Store.toggleLike(cur); paintLike(); } }
         });
         el.addEventListener('pointermove', wake);
-        try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
+        if (!opts.relax) { try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {} }
         document.addEventListener('fullscreenchange', onFs); document.addEventListener('keydown', onKey, true);
         blobs = Array.from({ length: 5 }, (_, i) => ({ a: Math.random() * 6.3, s: 0.05 + Math.random() * 0.08, r: 0.35 + Math.random() * 0.3, c: i % 3, o: Math.random() * 6.3 }));
-        lastKey = ''; wake(); raf = requestAnimationFrame(frame);
+        lastKey = ''; lastQ = ''; lastLy = ''; arcLen = 0; wake(); paintLike(); raf = requestAnimationFrame(frame);
     }
+    function paintLike() { if (!el) return; const t = Player.current(), b = el.querySelector('[data-a="like"]'); if (!b || !t) return; const on = Store.isLiked(t.id); b.innerHTML = ic(on ? 'heartFill' : 'heart'); b.classList.toggle('on', on); }
     function wake() { idle = performance.now(); if (el) el.classList.remove('calm'); }
-    function onFs() { if (!document.fullscreenElement && el) close(); }
-    function onKey(e) { if (!el) return; if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === ' ') { e.preventDefault(); Player.toggle(); wake(); } }
+    function onFs() { if (!document.fullscreenElement && el && !el.classList.contains('relax')) close(); }
+    function onKey(e) { if (!el) return; if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === ' ') { e.preventDefault(); Player.toggle(); wake(); } else if (e.key === 'ArrowRight') { Player.next(); wake(); } else if (e.key === 'ArrowLeft') { Player.prev(); wake(); } }
     function close() {
         cancelAnimationFrame(raf);
         document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('keydown', onKey, true);
         try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+        vTok++; try { const yb = el && el.querySelector('.amb-vid'); if (yb && yb._yp) yb._yp.destroy(); } catch (e) {}
+        try { el && el.querySelectorAll('.amb-vid video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); } catch (e) {}
         if (el) el.remove(); el = null;
         Bus.emit('ambient-closed');
+    }
+    // the music video moving softly behind everything (the picture stays when there's no video)
+    let vTok = 0, vSame = false;
+    function bgVideo(t) {
+        const box = el.querySelector('.amb-vid'), tok = ++vTok; try { if (box._yp) box._yp.destroy(); } catch (e) {} box._yp = null; box.innerHTML = ''; el.classList.remove('has-vid');
+        if (typeof VideoBg !== 'undefined' && VideoBg.on && !VideoBg.on()) return;     // the user turned videos off (or mobile data)
+        const vid = t.audioOf || t.youtube_id || t.id; vSame = vid === (t.youtube_id || t.id);
+        const show = () => { if (el && tok === vTok) el.classList.add('has-vid'); };
+        if (typeof Direct !== 'undefined' && Direct.enabled && Direct.enabled()) {
+            Direct.resolve(vid).then((info) => {
+                if (!el || tok !== vTok || !info) return;
+                const src = info.vsrc || info.rawV; if (!src) return;
+                const v = document.createElement('video'); v.muted = true; v.loop = !vSame; v.playsInline = true; v.preload = 'auto'; v.src = src;
+                v.addEventListener('playing', show, { once: true });
+                box.appendChild(v); try { if (vSame) v.currentTime = Player.time(); } catch (e) {} v.play().catch(() => {});
+            }).catch(() => {});
+        } else if (window.YT && window.YT.Player) {
+            // in a browser: a second, muted YouTube player, only for looks. Shown once it really plays
+            // (some music videos can't be played outside YouTube; then the picture stays).
+            const host = document.createElement('div'); box.appendChild(host);
+            try {
+                const yp = new YT.Player(host, { videoId: vid, width: '100%', height: '100%', playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: vid, modestbranding: 1, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, start: vSame ? Math.floor(Player.time()) : 0, origin: location.origin },
+                    events: { onReady: (e) => { try { e.target.mute(); e.target.playVideo(); } catch (er) {} }, onStateChange: (e) => { if (e.data === 1) show(); }, onError: () => { if (tok === vTok) { box.innerHTML = ''; el && el.classList.remove('has-vid'); } } } });
+                box._yp = yp;
+            } catch (e) {}
+        }
+    }
+    function syncVid() {
+        const v = el.querySelector('.amb-vid video'); if (!v) return;
+        const P = Player.state;
+        if (P.playing && v.paused) v.play().catch(() => {}); else if (!P.playing && !v.paused) v.pause();
+        if (vSame && Math.abs(v.currentTime - Player.time()) > 1.2) { try { v.currentTime = Player.time(); } catch (e) {} }
+    }
+    function paintQueue(t) {
+        const P = Player.state, q = P.queue || [], i = P.index || 0;
+        const key = t.id + '|' + i + '|' + q.length + '|' + (q[i + 1] && q[i + 1].id);
+        if (key === lastQ) return; lastQ = key;
+        // the row of covers: three before, the song, three after
+        const flow = el.querySelector('.amb-flow'); let h = '';
+        for (let k = -3; k <= 3; k++) { const s = k === 0 ? t : q[i + k]; if (s) h += card(s, k); }
+        flow.innerHTML = h;
+        requestAnimationFrame(() => flow.querySelectorAll('.amb-fc').forEach((c) => c.classList.add('in')));
+        // up next
+        const nx = q.slice(i + 1, i + 5), rest = q.slice(i + 1);
+        const mins = Math.round(rest.reduce((a, s) => a + (s.duration_ms || 0), 0) / 60000);
+        el.querySelector('.amb-left-sub').textContent = rest.length ? `${rest.length} ${rest.length === 1 ? 'song' : 'songs'} left${mins ? ' · ' + mins + ' min' : ''}` : 'Last song in the queue';
+        el.querySelector('.amb-upn').innerHTML = nx.map((s) => `<div class="amb-up"><span class="amb-up-art" style="background-image:url('${esc(T.cover(s))}')"></span><span class="amb-up-t"><b>${esc(T.title(s))}</b><small>${esc(T.artist(s))}</small></span><span class="amb-up-d">${s.duration_ms ? fmtTime(s.duration_ms / 1000) : ''}</span></div>`).join('');
     }
     function frame(now) {
         if (!el) return; raf = requestAnimationFrame(frame);
         const t = Player.current(); if (!t) return close();
         if (t.id !== lastKey) {
-            lastKey = t.id; colours(T.coverLg(t) || T.cover(t));
-            const art = el.querySelector('.amb-art'); art.classList.remove('in'); art.src = T.coverLg(t) || T.cover(t); setTimeout(() => art.classList.add('in'), 30);
+            lastKey = t.id; const src = T.coverLg(t) || T.cover(t); colours(src);
+            el.querySelector('.amb-photo').style.backgroundImage = `url("${src}")`;
+            el.querySelector('.amb-now-art').style.backgroundImage = `url("${T.cover(t)}")`;
+            el.querySelector('.amb-now-t b').textContent = T.title(t); el.querySelector('.amb-now-t small').textContent = T.artist(t);
             el.querySelector('.amb-meta b').textContent = T.title(t); el.querySelector('.amb-meta span').textContent = T.artist(t);
+            lastLy = ''; paintLike(); bgVideo(t);
         }
+        paintQueue(t);
+        syncVid();
         if (now - idle > 3500) el.classList.add('calm');
-        // moving colour clouds
-        const cv = el.querySelector('.amb-cv'), W = cv.clientWidth, H = cv.clientHeight, q = 0.25;
+        // slow colour clouds behind everything
+        const cv = el.querySelector('.amb-cv'), W = cv.clientWidth, H = cv.clientHeight, q = 0.2;
         if (cv.width !== Math.round(W * q)) { cv.width = Math.round(W * q); cv.height = Math.round(H * q); }
         const x = cv.getContext('2d'), w = cv.width, h = cv.height, s = now / 1000;
         x.fillStyle = cols[2]; x.fillRect(0, 0, w, h);
-        blobs.forEach((b) => { const cx = w * (0.5 + 0.38 * Math.cos(b.a + s * b.s)), cy = h * (0.5 + 0.38 * Math.sin(b.o + s * b.s * 1.3)), r = Math.max(w, h) * b.r; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, cols[b.c]); g.addColorStop(1, 'rgba(0,0,0,0)'); x.globalAlpha = 0.65; x.fillStyle = g; x.fillRect(0, 0, w, h); });
+        blobs.forEach((b) => { const cx = w * (0.5 + 0.38 * Math.cos(b.a + s * b.s)), cy = h * (0.5 + 0.38 * Math.sin(b.o + s * b.s * 1.3)), r = Math.max(w, h) * b.r; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, cols[b.c]); g.addColorStop(1, 'rgba(0,0,0,0)'); x.globalAlpha = 0.6; x.fillStyle = g; x.fillRect(0, 0, w, h); });
         x.globalAlpha = 1;
-        // clock, progress, play button, lyric line
         const P = Player.state, tm = Player.time();
         const ck = el.querySelector('.amb-clock'), c = clock(); if (ck.textContent !== c) { ck.textContent = c; el.querySelector('.amb-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); }
-        el.querySelector('.amb-bar i').style.width = (P.duration ? Math.min(100, (tm / P.duration) * 100) : 0) + '%';
+        // curved progress line
+        const p = P.duration ? Math.min(1, tm / P.duration) : 0, fg = el.querySelector('.amb-arc .fg');
+        if (!arcLen) { try { arcLen = fg.getTotalLength(); fg.style.strokeDasharray = arcLen; } catch (e) { arcLen = 1000; } }
+        fg.style.strokeDashoffset = (arcLen * (1 - p)).toFixed(1);
+        try { const pt = fg.getPointAtLength(arcLen * p), svg = el.querySelector('.amb-arc'), r = svg.getBoundingClientRect(), wr = svg.parentElement.getBoundingClientRect(); const kn = el.querySelector('.amb-knob'); kn.style.transform = `translate(${(r.left - wr.left + pt.x / 1000 * r.width).toFixed(1)}px, ${(r.top - wr.top + pt.y / 70 * r.height).toFixed(1)}px)`; } catch (e) {}
+        const cu = fmtTime(tm); const ce = el.querySelector('.amb-cur'); if (ce.textContent !== cu) { ce.textContent = cu; el.querySelector('.amb-dur').textContent = fmtTime(P.duration || 0); }
         const pb = el.querySelector('[data-a="toggle"]'), k = P.playing ? 'pause' : 'play'; if (pb.dataset.icon !== k) { pb.dataset.icon = k; pb.innerHTML = ic(k); }
         el.classList.toggle('paused', !P.playing);
-        let line = '';
-        try { const L = Lyrics.lineAt(tm); if (L && L.synced && L.items && L.items[L.index] && !L.items[L.index].dots) line = L.items[L.index].text; } catch (e) {}
+        // lyrics: a column on the right (and one line for the relax screen)
+        let line = '', col = '';
+        try {
+            const L = Lyrics.lineAt(tm);
+            if (L && L.synced && L.items && L.items.length) {
+                const it = L.items[L.index]; if (it && !it.dots) line = it.text;
+                const rows = []; for (let d = -1; d <= 3; d++) { const r = L.items[L.index + d]; if (r) rows.push(`<p class="${d === 0 ? 'on' : d < 0 ? 'past' : 'n' + d}">${r.dots ? '♪' : esc(r.text)}</p>`); }
+                col = L.index + '|' + rows.join('');
+                if (col !== lastLy) { lastLy = col; el.querySelector('.amb-lyr').innerHTML = rows.join(''); }
+            } else if (lastLy !== 'none') { lastLy = 'none'; el.querySelector('.amb-lyr').innerHTML = ''; }
+        } catch (e) {}
+        el.classList.toggle('has-lyr', lastLy !== 'none' && lastLy !== '');
         const le = el.querySelector('.amb-line'); if (le.dataset.t !== line) { le.dataset.t = line; le.classList.remove('in'); setTimeout(() => { if (!el) return; le.textContent = line; le.classList.toggle('in', !!line); }, 180); }
     }
     return { open, close, isOpen: () => !!el };
@@ -760,6 +839,11 @@ const ShareLink = (() => {
 // Jam: listen together. The host plays; friends follow and can add songs.
 // =====================================================================
 const Jam = (() => {
+    // a Jam queue item → a normal song (so it can be liked, added to a playlist…)
+    function jamTrack(q) {
+        const cv = q.cover || `https://i.ytimg.com/vi/${q.id}/mqdefault.jpg`;
+        return { id: q.id, youtube_id: q.id, name: q.name, artists: [{ name: q.artist || 'Unknown', id: '' }], album: { name: q.artist || '', images: [{ url: cv }] }, cover: cv, cover_lg: cv.replace('mqdefault', 'hqdefault'), duration_ms: q.dur ? q.dur * 1000 : 0, kind: 'song', _n: 1 };
+    }
     // A Jam works like Spotify's: the host's Darcam is in charge of the music. Friends hear the same
     // song on their own device, see one shared queue, add songs with their name on them, and can
     // play / pause / skip for everyone when the host allows it. The host can reorder the queue by
@@ -1116,6 +1200,7 @@ const Jam = (() => {
             <img class="jam-cv" src="${esc(q.cover || `https://i.ytimg.com/vi/${q.id}/mqdefault.jpg`)}" alt="" loading="lazy">
             <span class="jam-tx"><b>${esc(q.name)}</b><small>${esc(q.artist || '')}</small></span>
             ${byChip(q)}
+            <button class="icon-btn sm" data-jam="more" data-i="${i}" aria-label="More">${ic('more')}</button>
             ${J.host || mine(q) ? `<button class="icon-btn sm" data-jam="remove" data-i="${i}" aria-label="Remove from queue">${ic('x')}</button>` : ''}</div>`;
         const html = `
             <header class="jam-head">
@@ -1131,9 +1216,10 @@ const Jam = (() => {
                 <label class="jam-switch"><span><b>Suggested songs</b><small>When the queue runs out, Darcam adds similar songs (marked Suggested)</small></span><input type="checkbox" class="switch" id="jamAuto" ${J.autoplay ? 'checked' : ''}></label></div>`
                 : `<p class="jam-note">${J.control ? 'You can play, pause and skip for everyone. Songs you add show your name.' : `Only ${esc(J.hostName || 'the host')} can control the music. You can still add songs.`}</p>`}
             <div class="jam-sec">Now playing</div>
-            ${nowT ? `<div class="jam-now">
+            ${nowT ? `<div class="jam-now" data-id="${esc(nowT.id)}">
                 <img class="jam-cv lg" src="${esc(nowT.cover || `https://i.ytimg.com/vi/${nowT.id}/mqdefault.jpg`)}" alt="">
                 <span class="jam-tx"><b>${esc(nowT.name)}</b><small>${esc(nowT.artist || '')}</small>${byChip(nowT)}</span>
+                <button class="icon-btn sm jam-now-more" data-jam="more" data-i="-1" aria-label="More">${ic('more')}</button>
                 <div class="jam-prog"><i></i></div><span class="jam-time"></span>
                 ${canControl ? `<span class="jam-ctl"><button class="icon-btn" data-jam="prev" aria-label="Previous">${ic('prev')}</button><button class="icon-btn jam-pp" data-jam="toggle" aria-label="${playing ? 'Pause' : 'Play'}">${ic(playing ? 'pause' : 'play')}</button><button class="icon-btn" data-jam="next" aria-label="Next">${ic('next')}</button></span>` : ''}
             </div>` : `<p class="jam-note">Nothing playing yet${J.host ? '. Play a song to start.' : '.'}</p>`}
@@ -1203,6 +1289,12 @@ const Jam = (() => {
             UI.openMenu(b, [{ icon: 'x', label: 'Remove ' + b.dataset.name + ' from the Jam', danger: true, run: () => kick(b.dataset.id, b.dataset.name) }]);
             return;
         }
+        if (a === 'more') {
+            e.stopPropagation();
+            const i = +b.dataset.i, q = i < 0 ? J.track : J.queue[i]; if (!q) return;
+            UI.trackMenu(b, jamTrack(q));
+            return;
+        }
         if (a === 'remove') {
             e.stopPropagation();
             const i = +b.dataset.i, q = J.queue[i];
@@ -1259,5 +1351,5 @@ const Jam = (() => {
             m.querySelector('[data-f]').onsubmit = (e) => { e.preventDefault(); const v = e.target.elements.code.value; close(); join(v); };
         });
     }
-    return { start, join, leave, add, menu, panel: openPanel, get active() { return !!J; }, get room() { return J ? J.room : ''; }, get host() { return !!(J && J.host); }, get autoplay() { return !J || !J.host || J.autoplay; } };
+    return { start, join, leave, add, menu, panel: openPanel, jamTrack, item: (i) => (J ? (i < 0 ? J.track : J.queue[i]) : null), get active() { return !!J; }, get room() { return J ? J.room : ''; }, get host() { return !!(J && J.host); }, get autoplay() { return !J || !J.host || J.autoplay; } };
 })();

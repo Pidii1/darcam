@@ -27,7 +27,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     position: relative; width: var(--w); height: var(--h);
     background: var(--isl-bg, var(--bg));
     border-radius: 0 0 var(--r) var(--r);
-    box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .38);   /* kept small: a bigger shadow is cut off by the island's window and shows as a dark box */
     transition: width .55s var(--spring), height .55s var(--spring), border-radius .55s var(--spring), background-color .45s var(--ease);
 }
 /* concave "ears" that melt into the top edge */
@@ -172,7 +172,7 @@ body[data-op="90"] .island { opacity: .92; } body[data-op="80"] .island { opacit
 
 /* shape (Windows): notch hangs from the top edge, pill floats under it, compact is a small notch */
 body:not(.android)[data-shape="pill"] .stage { top: 8px; }
-body:not(.android)[data-shape="pill"] .island { border-radius: calc(var(--h) / 2); box-shadow: 0 10px 26px rgba(0, 0, 0, .4); }
+body:not(.android)[data-shape="pill"] .island { border-radius: calc(var(--h) / 2); box-shadow: 0 6px 14px rgba(0, 0, 0, .38); }
 body:not(.android)[data-shape="pill"] .island.open { border-radius: 30px; }
 body:not(.android)[data-shape="pill"] .island::before, body:not(.android)[data-shape="pill"] .island::after { display: none; }
 body:not(.android)[data-shape="compact"] .island:not(.open):not(.idle) { --w: 128px; }
@@ -191,8 +191,8 @@ body[data-bg="blur"] .clip::after { content: ''; position: absolute; inset: -30p
 body[data-bg="blur"] .island.p2.open .clip::before { display: none; }
 
 /* glowing rim */
-body[data-glow="pink"] .island { box-shadow: 0 0 0 1px rgba(255, 90, 162, .55), 0 0 24px rgba(255, 45, 135, .5), 0 14px 34px rgba(0, 0, 0, .45); }
-body[data-glow="cover"] .island { box-shadow: 0 0 0 1px rgba(var(--tintL), .6), 0 0 24px rgba(var(--tintL), .55), 0 14px 34px rgba(0, 0, 0, .45); }
+body[data-glow="pink"] .island { box-shadow: 0 0 0 1px rgba(255, 90, 162, .55), 0 0 12px rgba(255, 45, 135, .5), 0 6px 14px rgba(0, 0, 0, .38); }
+body[data-glow="cover"] .island { box-shadow: 0 0 0 1px rgba(var(--tintL), .6), 0 0 12px rgba(var(--tintL), .55), 0 6px 14px rgba(0, 0, 0, .38); }
 
 /* cover shape */
 body[data-art="round"] .art, body[data-art="vinyl"] .art { border-radius: 50% !important; }

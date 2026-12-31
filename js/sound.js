@@ -77,7 +77,7 @@ const Sound = (() => {
         const v = $('#view');
         v.innerHTML = `<div class="page snd">
             <header class="page-head"><h1 class="page-h">Sound</h1></header>
-            ${nat ? '' : `<div class="snd-note">${ic('info')}<span><b>Sound styles, equalizer, reverb and loudness work in the Windows and Android apps.</b> Here you can still change the speed.</span></div>`}
+            ${nat ? '' : `<div class="snd-note">${ic('info')}<span><b>You're using Darcam in a browser.</b> A browser doesn't let Darcam touch the sound from YouTube's player, so sound styles, the equalizer, reverb and loudness only work in the Windows and Android apps. Here you can still change the speed.</span><a class="btn primary sm" href="https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi" target="_blank" rel="noopener">${ic('download')}<span>Get the Windows app</span></a></div>`}
             <section class="sec"><div class="sec-head"><h2>Sound style</h2></div>
                 <div class="snd-styles">${Object.entries(STYLES).map(([k, y]) => `<button class="snd-style ${s.style === k ? 'on' : ''}" data-style="${k}" ${!nat && k !== 'original' ? 'disabled' : ''}>
                     <svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><path d="${y.w}"/></svg><b>${y.n}</b><small>${y.d}</small></button>`).join('')}</div></section>

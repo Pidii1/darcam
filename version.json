@@ -1,18 +1,16 @@
 {
-  "version": "3.6.3",
+  "version": "3.6.7",
   "notes": [
-    "Smoother on phones: the progress bar and Now Playing background take much less work, and Darcam rests while a song is paused",
-    "Now Playing opens more smoothly: it gets ready the moment you touch the mini player",
-    "Fixed: on small phones the artist Play button was squeezed and the lyrics buttons were cut off",
-    "Fixed: with a video background, Now Playing no longer shows the page behind it while the video loads",
-    "Phones turned sideways and tablets: the song name has more room in Now Playing",
-    "Windows: pressing X closes Darcam fully",
-    "Lyrics from more places, like Auvalys: LRCLIB, BetterLyrics, Unison, KuGou, YouTube Music and lyrics.ovh",
-    "Many more songs now have lyrics that move with the music, and BetterLyrics and Unison light up word by word",
-    "Settings → Lyrics → Lyrics sources: put them in your own order and turn any off; Darcam asks all of them at once and uses the first one from the top with timed lyrics",
-    "Direct audio, like Auvalys: the Windows and Android apps now play the song's sound themselves instead of inside the YouTube player"
+    "Hold a song on your phone (or right-click on a computer) to open its menu: add to playlist, queue, like and more",
+    "Jam: every song in the Jam now has a … menu, so you can add a friend's song to your playlist",
+    "Ambient mode: the music video plays softly in the background, a cleaner clock and a straight progress line",
+    "Lyrics stay in time with music videos: Darcam plays the song's own audio (no intro or talking) and keeps the music video for the Video tab. You can turn this off in Settings → Playback & lyrics",
+    "New Ambient mode: a stage screen with a big glass clock, a 3D row of covers, what's next on the left, the lyrics on the right and a curved progress line",
+    "Windows: the Dynamic Island no longer shows a dark box around it",
+    "Browser version on Windows and Android: Settings → This device now downloads the real app instead of adding a web shortcut",
+    "Fixed: the Video tab was black in the browser version"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.6.3/Darcam-3_6_3.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.6.7/Darcam-3_6_7.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

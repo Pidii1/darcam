@@ -451,6 +451,39 @@ const Catalog = (() => {
         if (clean) { t.artists = [{ name: by, id: (byId && byId.browseId) || '' }]; t.album = { ...t.album, name: by }; t.kind = /ATV/.test(mvt) ? 'song' : t.kind; }
         return t;
     }
+
+    // The official audio ("song") of a music video. Music videos often have an intro, skits or a longer ending,
+    // so lyrics made for the song drift. Darcam plays the song's audio and keeps the video for the Video tab.
+    const SV_KEY = 'dc_songver';
+    const svN = (x) => (x || '').toLowerCase().replace(/\(.*?\)|\[.*?\]|official|music|video|audio|lyrics?|mv|m\/v|hd|4k/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+    async function songVersion(t) {
+        if (!t || !IT.enabled || !IT.enabled()) return null;
+        const id = t.youtube_id || t.id, map = LS.get(SV_KEY, {});
+        if (Object.prototype.hasOwnProperty.call(map, id)) return map[id] || null;
+        const title = (T.title(t) || '').trim(), artist = ((t.artists && t.artists[0] && t.artists[0].name) || '').replace(/\s*-\s*Topic$/i, '').trim();
+        const dur = (t.duration_ms || 0) / 1000;
+        let found = '';
+        try {
+            const j = await IT.call('music', 'search', { query: (title + ' ' + artist).trim(), params: 'EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D' });
+            const rows = IT.all(j, 'musicResponsiveListItemRenderer').slice(0, 8);
+            for (const it of rows) {
+                const vid = (it.playlistItemData && it.playlistItemData.videoId) || (IT.first(it.flexColumns, 'watchEndpoint') || {}).videoId;
+                const mvt = (IT.first(it, 'watchEndpointMusicConfig') || {}).musicVideoType || '';
+                if (!vid || !/ATV/.test(mvt)) continue;
+                const cols = (it.flexColumns || []).map((c) => c.musicResponsiveListItemFlexColumnRenderer && c.musicResponsiveListItemFlexColumnRenderer.text);
+                const st = IT.text(cols[0]), sub = IT.text(cols[1]);
+                const m = sub.match(/(\d+):(\d{2})(?!.*\d:\d{2})/); const sd = m ? +m[1] * 60 + +m[2] : 0;
+                const nt = svN(st), mt = svN(title);
+                const titleOk = nt && mt && (nt === mt || (nt.length > 3 && mt.includes(nt)) || (mt.length > 3 && nt.includes(mt)));
+                const artistOk = !artist || svN(sub).includes(svN(artist).slice(0, 8));
+                const durOk = !dur || !sd || Math.abs(sd - dur) <= 25;
+                if (titleOk && artistOk && durOk) { found = vid === id ? '' : vid; break; }
+            }
+        } catch (e) { return null; }     // offline or refused: try again next time
+        map[id] = found; const ks = Object.keys(map); if (ks.length > 800) delete map[ks[0]];
+        LS.set(SV_KEY, map);
+        return found || null;
+    }
     async function itPlaylist(playlistId, { max = 100 } = {}) {
         const bid = /^VL/.test(playlistId) ? playlistId : 'VL' + playlistId;
         const j = await itGet('music', 'browse', { browseId: bid }, 6 * H);
@@ -550,6 +583,8 @@ const Catalog = (() => {
             if (!top) top = artists.find((a) => real(a) && (nrm(a.name) === nq || (nq.length > 3 && nrm(a.name).startsWith(nq))));
             return { top: top || songs[0] || tracks[0] || null, songs: songs.length ? songs : tracks, videos, artists, playlists, all: tracks };
         },
+        songVersion,
+        songVersionCached(t) { const id = t && (t.youtube_id || t.id); const m = LS.get(SV_KEY, {}); return id && m[id] ? m[id] : null; },
         async searchSongs(q) {
             const tr = fixSwaps((await songQuery(q)).tracks);
             return tr.sort((a, b) => ((b.topic ? 2 : 0) + (b.kind === 'song' ? 1 : 0)) - ((a.topic ? 2 : 0) + (a.kind === 'song' ? 1 : 0)));

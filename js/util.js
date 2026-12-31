@@ -94,6 +94,8 @@ const ICONS = {
     video: '<rect x="2.8" y="5.5" width="13.4" height="13" rx="2.6"/><path d="m16.2 10.2 5-2.9v9.4l-5-2.9"/>',
     settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
     trash: '<path d="M4 6.5h16M9.5 6.5V4.5h5v2M18 6.5l-.8 12.6a1.5 1.5 0 0 1-1.5 1.4H8.3a1.5 1.5 0 0 1-1.5-1.4L6 6.5"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/>',
     music: '<path d="M9 18V5.5l11-2v12.5"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/>',
     user: '<circle cx="12" cy="8.2" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
     translate: '<path d="M4 5.5h9M8.5 3.5v2M6 5.5c.6 3.2 2.7 5.7 6 7.2"/><path d="M11 5.5c-.7 3.6-3 6.4-6.6 7.9"/><path d="m13 20.5 3.8-9 3.8 9M14.3 17.5h5"/>',

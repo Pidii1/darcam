@@ -17,7 +17,8 @@ const Lyrics = (() => {
         const cur = Player.current();
         const vdur = (cur && cur.id === S.track.id && Player.state.duration) || (S.track.duration_ms || 0) / 1000;
         const diff = vdur - r.lrcDur;
-        return diff >= 5 && diff <= 90 ? -diff : 0;
+        // the lyrics were timed to a longer or shorter version (a music video with an intro, a radio edit…)
+        return Math.abs(diff) >= 4 && Math.abs(diff) <= 90 ? -diff : 0;
     }
     const offsetFor = (id) => { const m = manualOffset(id); return m !== null ? m : autoOffset(); };
     // LRC times usually mark the moment just before the singer starts, and audio reaches
@@ -196,17 +197,18 @@ const Lyrics = (() => {
         return results.find((r) => r && (r.synced || r.instrumental)) || results.find(Boolean) || null;
     }
 
-    // cache (7 days, ~120 songs)
+    // cache (7 days, ~120 songs). 3.6.4 starts a fresh cache: older saved lyrics could be a version timed to a music video.
+    try { const old = LS.get('dc_ly2_idx', null); if (old) { old.forEach((x) => LS.del('dc_ly2:' + x)); LS.del('dc_ly2_idx'); } } catch (e) {}
     function cacheGet(id) {
-        const c = LS.get('dc_ly2:' + id, null);
+        const c = LS.get('dc_ly3:' + id, null);
         return c && c.exp > Date.now() ? c.r : null;
     }
     function cacheSet(id, r, days = 7) {
-        const idx = LS.get('dc_ly2_idx', []).filter((x) => x !== id);
+        const idx = LS.get('dc_ly3_idx', []).filter((x) => x !== id);
         idx.unshift(id);
-        idx.slice(120).forEach((x) => LS.del('dc_ly2:' + x));
-        LS.set('dc_ly2_idx', idx.slice(0, 120));
-        LS.set('dc_ly2:' + id, { exp: Date.now() + days * 864e5, r });
+        idx.slice(120).forEach((x) => LS.del('dc_ly3:' + x));
+        LS.set('dc_ly3_idx', idx.slice(0, 120));
+        LS.set('dc_ly3:' + id, { exp: Date.now() + days * 864e5, r });
     }
 
     // ---------- build timeline (adds "• • •" for long instrumental gaps) ----------
@@ -431,6 +433,9 @@ const Lyrics = (() => {
         const cached = cacheGet(track.id);
         if (cached !== null && cached !== undefined) { S.result = cached || null; S.loading = false; render(); return; }
         S.loading = true; render();
+        // the song's length picks the right version of the lyrics: wait a moment for the player to know it
+        if (!track.duration_ms) { for (let k = 0; k < 30 && !(Player.state.duration > 0) && token === S.token; k++) await new Promise((r) => setTimeout(r, 100)); }
+        if (token !== S.token) return;
         let r = null;
         try { r = await find(track); } catch (e) { console.warn(e); }
         if (token !== S.token) return;
@@ -541,7 +546,7 @@ const Lyrics = (() => {
     }
 
     return {
-        mount, load, tick, render, setOffset, find, sources, SOURCES, SOURCE_INFO, clearCache() { LS.get('dc_ly2_idx', []).forEach((x) => LS.del('dc_ly2:' + x)); LS.set('dc_ly2_idx', []); },
+        mount, load, tick, render, setOffset, find, sources, SOURCES, SOURCE_INFO, clearCache() { LS.get('dc_ly3_idx', []).forEach((x) => LS.del('dc_ly3:' + x)); LS.set('dc_ly3_idx', []); },
         openManual() { if (!S.el || !S.track) return; S.el.innerHTML = notFound(); },
         startShare() {
             if (!S.track || !S.result) { Bus.emit('toast', { msg: 'No lyrics to share for this song' }); return; }
