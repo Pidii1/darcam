@@ -786,8 +786,22 @@ const Site = (() => {
         if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
         return s.replace(/[#?].*$/, '').replace(/\/?$/, '/').replace(/index\.html\/$/, '');
     }
+    // the website moved from darcam-vercel.vercel.app to darcam.vercel.app
+    try { const s0 = localStorage.getItem('dc_site') || ''; if (/darcam-vercel\.vercel\.app/i.test(s0)) localStorage.setItem('dc_site', s0.replace(/darcam-vercel\.vercel\.app/ig, 'darcam.vercel.app')); } catch (e) {}
     const api = (file) => (onWeb() ? file : (base() ? base() + file : ''));
-    return { base, api, onWeb, set: (v) => localStorage.setItem('dc_site', (v || '').trim()) };
+    // fetch that follows a moved website (the phone app doesn't follow a 307/308 on its own) and remembers the new address
+    async function fetchApi(file, opts) {
+        let url = api(file); if (!url) return null;
+        let r = await fetch(url, opts);
+        for (let k = 0; k < 2 && [301, 302, 303, 307, 308].includes(r.status); k++) {
+            const loc = r.headers.get('location') || r.headers.get('Location'); if (!loc) break;
+            const nu = new URL(loc, url).href;
+            if (!onWeb()) { try { localStorage.setItem('dc_site', nu.replace(/[^/]*$/, '')); } catch (e) {} }
+            url = nu; r = await fetch(url, opts);
+        }
+        return r;
+    }
+    return { base, api, fetchApi, onWeb, set: (v) => localStorage.setItem('dc_site', (v || '').trim()) };
 })();
 
 // =====================================================================
@@ -858,7 +872,7 @@ const Jam = (() => {
     async function call(body) {
         const url = Site.api('jam.php');
         if (!url) throw new Error('Add your Darcam website in Settings first (Jam needs it)');
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, me, name: myName(), pic: (typeof Profiles !== 'undefined' && Profiles.current().pic64) || '' }) });
+        const r = await Site.fetchApi('jam.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, me, name: myName(), pic: (typeof Profiles !== 'undefined' && Profiles.current().pic64) || '' }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) { const e = new Error(j.error || (r.status === 404 ? 'The Jam has ended' : 'Jam: HTTP ' + r.status)); e.status = r.status; throw e; }
         return j;
@@ -1331,7 +1345,7 @@ const Jam = (() => {
         const url = Site.api('jam.php');
         if (!url) return 'Add your Darcam website in Settings → Sharing & Jam first.';
         try {
-            const r = await fetch(url, { cache: 'no-store' });
+            const r = await Site.fetchApi('jam.php', { cache: 'no-store' });
             const j = await r.json();
             if (j.storage === 'memory' && j.vercel) return 'Jam isn’t set up on your Darcam website yet. In Vercel, open your project → Storage → connect Upstash (Redis), then Redeploy.';
             if (j.storage === 'redis-error') return 'Your website can’t reach Upstash right now. Check Storage in your Vercel project.';

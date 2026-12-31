@@ -641,6 +641,7 @@ const UI = (() => {
                 back: () => history.back(), forward: () => history.forward(),
                 'np-artist': () => { const id = T.artistId(Player.current()); if (id) { closeNP(); location.hash = '#/artist/' + id; } },
                 'np-more': () => trackMenu(a, Player.current(), { np: true }),
+                sound: () => { if (npOpen) closeNP(); location.hash = '#/sound'; },
             };
             if (map[act]) { e.preventDefault(); map[act](); }
         });

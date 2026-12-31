@@ -189,6 +189,11 @@ body[data-bg="glass"] .clip::before { content: ''; position: absolute; inset: 0;
 body[data-bg="blur"] .clip::after { content: ''; position: absolute; inset: -30px; z-index: -1; background: var(--cv) center/cover; filter: blur(22px) saturate(1.3) brightness(.55); }
 .clip { isolation: isolate; }
 body[data-bg="blur"] .island.p2.open .clip::before { display: none; }
+/* Android draws the island in a window of its own, where a blurred layer can spill past the rounded corners
+   (it showed as the cover peeking out around the pill). There the cover is painted on the island itself, darkened. */
+body.android[data-bg="blur"] .clip::after { display: none; }
+body.android[data-bg="blur"] .island { background: linear-gradient(rgba(0, 0, 0, .62), rgba(0, 0, 0, .62)), var(--cv) center / cover no-repeat, rgb(var(--tint)); background-clip: padding-box; }
+body.android .clip { -webkit-mask-image: -webkit-radial-gradient(white, black); }
 
 /* glowing rim */
 body[data-glow="pink"] .island { box-shadow: 0 0 0 1px rgba(255, 90, 162, .55), 0 0 12px rgba(255, 45, 135, .5), 0 6px 14px rgba(0, 0, 0, .38); }
@@ -387,7 +392,7 @@ body[data-viz="pink"] .eqi i { background: linear-gradient(#ff5aa2, #e5243b); }
         if (!S.has) return;
         if (S.id !== lastId) {
             lastId = S.id;
-            $$('[data-art]').forEach((a) => (a.style.backgroundImage = S.cover ? `url("${S.cover}")` : ''));
+            $$('.art[data-art]').forEach((a) => (a.style.backgroundImage = S.cover ? `url("${S.cover}")` : ''));
             setTint(S.tint);
             isl.style.setProperty('--cv', S.cover ? `url("${S.cover}")` : 'none');
             // new song: open for a moment so you see what's playing

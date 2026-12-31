@@ -1,15 +1,14 @@
 {
-  "version": "3.6.9",
+  "version": "3.7.3",
   "notes": [
-    "Home is tidier: Song mixes at the top and Recently played right under it (the small grid of shortcuts is gone)",
-    "Song mixes at the top of Home, like YouTube Music: songs picked from what you play, then YouTube Music's song mixes. Swipe for more, or press Play all",
-    "The Darcam website moved to darcam.vercel.app: the apps now use the new address",
-    "Hold a song on your phone (or right-click on a computer) to open its menu: add to playlist, queue, like and more",
-    "Jam: every song in the Jam now has a … menu, so you can add a friend's song to your playlist",
-    "Ambient mode: the music video plays softly in the background, a cleaner clock and a straight progress line",
-    "Lyrics stay in time with music videos: Darcam plays the song's own audio (no intro or talking) and keeps the music video for the Video tab. You can turn this off in Settings → Playback & lyrics"
+    "Fixed for real: the Dynamic Island on Windows and Android showed the song's cover in a box around it. The cover was being painted behind the whole island window; now it's only inside the island",
+    "Windows: the Dynamic Island no longer shows a dark box around it (Windows 11 was adding a frame to the island's window)",
+    "New Sound page, like Auvalys: every change is heard right away while the song plays",
+    "Pitch that doesn't change the speed, an Octave switch, and Slowed / sped up as its own slider",
+    "Drag the equalizer curve, more presets, and hold \"Hear the original\" to compare",
+    "Same loudness (−14 to −23 LUFS), crossfade and autoplay, and pick the speaker or headphones to play on"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.6.9/Darcam-3_6_9.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.7.3/Darcam-3_7_3.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

@@ -14,7 +14,7 @@ const Friends = (() => {
     async function call(body) {
         const url = Site.api('friends.php');
         if (!url) { const e = new Error('Add your Darcam website in Settings → Sharing & Jam first'); e.status = 0; throw e; }
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const r = await Site.fetchApi('friends.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) { const e = new Error(j.error || 'Friends: HTTP ' + r.status); e.status = r.status; throw e; }
         return j;

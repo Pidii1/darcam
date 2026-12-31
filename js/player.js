@@ -12,6 +12,7 @@ const Player = (() => {
         volume: Store.settings.volume ?? 80, muted: false,
         rate: 1,                            // playback speed (per song)
     };
+    let pendingStart = 0;
     let yt = null, spare = null, pendingId = null, lastT = 0, lastAt = 0, errorSkipTimer = null, radioLoading = false;
 
     const current = () => P.queue[P.index] || null;
@@ -20,6 +21,7 @@ const Player = (() => {
 
     // ---------- engine ----------
     function boot() {
+        setTimeout(restore, 0);
         // Windows / Android: Darcam plays the audio itself (direct.js); the YouTube player is only a fallback
         if (window.Direct && Direct.enabled()) {
             if (!(window.YT && window.YT.Player)) { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); }
@@ -43,7 +45,7 @@ const Player = (() => {
                 onReady: () => {
                     P.ready = true; a._ready = true;
                     try { yt.setVolume(P.volume); P.muted ? yt.mute() : yt.unMute(); } catch (e) {}
-                    if (pendingId) { const id = pendingId; pendingId = null; yt.loadVideoById(id); }
+                    if (pendingId) { const id = pendingId, st = pendingStart; pendingId = null; pendingStart = 0; st ? yt.loadVideoById(id, st) : yt.loadVideoById(id); }
                     Bus.emit('engine-ready');
                 },
                 onStateChange: (e) => (e.target === yt ? onState(e.data) : onSpareState(e.target, e.data)),
@@ -70,7 +72,7 @@ const Player = (() => {
                 if (getMain() !== e.target) { e.target._ready = true; return; }
                 P.ready = true;
                 try { yt.setVolume(P.volume); P.muted ? yt.mute() : yt.unMute(); } catch (er) {}
-                if (pendingId) { const id = pendingId; pendingId = null; yt.loadVideoById(id); }
+                if (pendingId) { const id = pendingId, st = pendingStart; pendingId = null; pendingStart = 0; st ? yt.loadVideoById(id, st) : yt.loadVideoById(id); }
                 Bus.emit('engine-ready');
             },
             onStateChange: (e) => (e.target === yt ? onState(e.data) : onSpareState(e.target, e.data)),
@@ -248,6 +250,7 @@ const Player = (() => {
     }
     // Smooth, interpolated time for lyrics + progress
     function time() {
+        if (P.restored) return P.restored.t;
         if (!P.ready || !yt) return 0;
         if (P.playing && !P.buffering) {
             const est = lastT + ((performance.now() - lastAt) / 1000) * eff();
@@ -256,6 +259,36 @@ const Player = (() => {
         return lastT;
     }
     setInterval(() => { if (P.ready && yt && (P.playing || P.buffering)) { syncTime(); const d = yt.getDuration && yt.getDuration(); if (d) P.duration = d; } }, 400);
+
+    // ---------- pick up where you left off ----------
+    // the queue, the song and the spot are kept, so after closing the app the song you paused is still there
+    const SESSION_KEY = 'dc_session';
+    function save() {
+        try {
+            const cur = current(); if (!cur) return;
+            const from = Math.max(0, P.index - 20), q = P.queue.slice(from, P.index + 100);
+            LS.set(SESSION_KEY, { q, i: P.index - from, t: Math.floor(time() || 0), d: P.duration || 0, src: P.source || null, rp: P.repeat || 0, at: Date.now() });
+        } catch (e) {}
+    }
+    function restore() {
+        if (current()) return;
+        const s = LS.get(SESSION_KEY, null);
+        if (!s || !Array.isArray(s.q) || !s.q[s.i]) return;
+        P.queue = s.q.map(Catalog.normalize); P.index = s.i; P.source = s.src || null; P.repeat = s.rp || 0;
+        const t = current(); P.duration = s.d || (t.duration_ms || 0) / 1000;
+        P.restored = { t: s.d && s.t > s.d - 3 ? 0 : (s.t || 0) };          // finished songs start from the top
+        P.playing = false; lastT = P.restored.t;
+        Bus.emit('track', t); Bus.emit('state', P); Bus.emit('queue', P);
+        try { updateMediaSession(true); } catch (e) {}
+    }
+    let saveTick = 0;
+    setInterval(() => { if (P.playing && ++saveTick % 5 === 0) save(); }, 2000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    addEventListener('pagehide', save);
+    addEventListener('beforeunload', save);
+    Bus.on('track', () => setTimeout(save, 500));
+    let wasPlaying = false;
+    Bus.on('state', () => { if (wasPlaying && !P.playing) save(); wasPlaying = P.playing; });
 
     // the Video tab is open: play the music video itself
     const wantVideo = () => { try { return typeof UI !== 'undefined' && UI.npOpen && UI.npMode === 'video'; } catch (e) { return false; } };
@@ -287,8 +320,9 @@ const Player = (() => {
         resolving[old] = Catalog.resolve(t).catch(() => null).then((f) => { delete resolving[old]; return done(f) ? t : null; });
         return resolving[old];
     }
-    async function load(t) {
+    async function load(t, startAt = 0) {
         if (!t) return;
+        P.restored = null;
         settleFade();
         if (t.pending) {
             P.duration = (t.duration_ms || 0) / 1000; lastT = 0; lastAt = performance.now();
@@ -320,7 +354,8 @@ const Player = (() => {
             if (sv) { t.audioOf = t.youtube_id || t.id; t.youtube_id = sv; }
         }
         const id = t.youtube_id || t.id;
-        if (P.ready && yt) yt.loadVideoById(id); else pendingId = id;
+        if (startAt > 1) { lastT = startAt; lastAt = performance.now(); }
+        if (P.ready && yt) { startAt > 1 ? yt.loadVideoById(id, startAt) : yt.loadVideoById(id); } else { pendingId = id; pendingStart = startAt > 1 ? startAt : 0; }
         // look up the next song's audio version now, so it starts right away
         setTimeout(() => { const nx = P.queue[P.index + 1]; if (nx && !nx.pending && Store.settings.songAudio !== false) Catalog.songVersion(nx).catch(() => {}); }, 3000);
         Store.pushRecent(t);
@@ -334,6 +369,7 @@ const Player = (() => {
     function engineState() { try { return yt.getPlayerState(); } catch (e) { return -1; } }
     function play(check) {
         settleFade();
+        if (P.restored && current()) { const r = P.restored; P.restored = null; load(current(), r.t); return; }   // the song from last time: start it where it was paused
         if (!P.ready || !yt) return;
         if (!current()) return;
         try { if (!P.muted) { yt.unMute(); yt.setVolume(P.volume); } } catch (e) {}
@@ -366,11 +402,13 @@ const Player = (() => {
     function pause() { userPauseAt = Date.now(); settleFade(); if (P.ready && yt) yt.pauseVideo(); }
     function toggle() {
         if (!current()) { Bus.emit('toast', { msg: 'Pick a song first' }); return; }
+        if (P.restored) { play(true); return; }
         const st = engineState();
         const on = st === 1 || st === 3 || (st === -1 && P.playing);
         on ? pause() : play(true);
     }
     function seek(sec) {
+        if (P.restored) { P.restored.t = clamp(sec, 0, P.duration || sec); Bus.emit('seek', P.restored.t); save(); return; }
         if (!P.ready || !yt) return;
         settleFade();
         sec = clamp(sec, 0, P.duration || sec);

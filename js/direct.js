@@ -62,11 +62,57 @@ const Direct = (() => {
 
     // ---------- sound effects on Darcam's own audio ----------
     const F = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-    let AC = null;
+    let AC = null, psReady = null;
+    // a small pitch shifter (two crossfading read heads on a delay line): changes the pitch, not the speed
+    const PS_CODE = `class DcPitch extends AudioWorkletProcessor {
+        static get parameterDescriptors() { return [{ name: 'ratio', defaultValue: 1, minValue: 0.25, maxValue: 4 }]; }
+        constructor() { super(); this.N = 1 << 15; this.buf = [new Float32Array(this.N), new Float32Array(this.N)]; this.w = 0; this.ph = 0; this.W = Math.round(sampleRate * 0.06); }
+        read(b, pos) { const N = this.N; pos = (pos % N + N) % N; const i = pos | 0, f = pos - i; return b[i] + (b[(i + 1) % N] - b[i]) * f; }
+        process(ins, outs, prm) {
+            const inp = ins[0], out = outs[0]; if (!out || !out.length) return true;
+            const r = prm.ratio[0], W = this.W, N = this.N, n = out[0].length;
+            for (let k = 0; k < n; k++) {
+                for (let c = 0; c < out.length; c++) { const x = inp && inp[c] ? inp[c][k] : (inp && inp[0] ? inp[0][k] : 0); this.buf[c % 2][this.w] = x; }
+                if (Math.abs(r - 1) < 1e-3) { for (let c = 0; c < out.length; c++) out[c][k] = this.buf[c % 2][this.w]; }
+                else {
+                    const p1 = this.ph, p2 = (this.ph + 0.5) % 1, g1 = Math.sin(Math.PI * p1), g2 = Math.sin(Math.PI * p2);
+                    for (let c = 0; c < out.length; c++) { const b = this.buf[c % 2]; out[c][k] = this.read(b, this.w - p1 * W - 2) * g1 + this.read(b, this.w - p2 * W - 2) * g2; }
+                    this.ph += (1 - r) / W; this.ph -= Math.floor(this.ph);
+                }
+                this.w = (this.w + 1) % N;
+            }
+            return true;
+        }
+    }
+    registerProcessor('dc-pitch', DcPitch);`;
+    function ensurePitch(ctx) {
+        if (psReady) return psReady;
+        if (!ctx.audioWorklet) return (psReady = Promise.resolve(false));
+        const url = URL.createObjectURL(new Blob([PS_CODE], { type: 'application/javascript' }));
+        return (psReady = ctx.audioWorklet.addModule(url).then(() => true).catch(() => false));
+    }
+    function setPitch(g, ratio) {
+        ratio = Math.max(0.25, Math.min(4, ratio || 1));
+        if (Math.abs(ratio - 1) < 1e-3 && !g.ps) return;
+        ensurePitch(g.ctx).then((ok) => {
+            if (!ok) return;
+            if (!g.ps) { g.ps = new AudioWorkletNode(g.ctx, 'dc-pitch', { outputChannelCount: [2] }); g.src.disconnect(); g.src.connect(g.ps); g.ps.connect(g.hp); }
+            try { g.ps.parameters.get('ratio').setTargetAtTime(ratio, g.ctx.currentTime, 0.05); } catch (e) { g.ps.parameters.get('ratio').value = ratio; }
+        });
+    }
+    const canPitch = () => !!(window.AudioWorkletNode && (window.AudioContext || window.webkitAudioContext));
+    // the speaker or headphones to play on ('' = whatever Windows / the phone uses)
+    async function setSink(id) {
+        const tries = [];
+        if (AC && AC.setSinkId) tries.push(AC.setSinkId(id || '').catch(() => {}));
+        engines.forEach((e) => { if (!e.a.__g && e.a.setSinkId) tries.push(e.a.setSinkId(id || '').catch(() => {})); });
+        await Promise.all(tries);
+    }
     function graph(el) {
         if (el.__g) return el.__g;
         AC = AC || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
         const ctx = AC, src = ctx.createMediaElementSource(el);
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 10;
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 22000;
         const eq = F.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === F.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; b.gain.value = 0; return b; });
@@ -76,7 +122,8 @@ const Direct = (() => {
         wet.gain.value = 0;
         [src, hp, lp, ...eq, pan].reduce((a, b) => (a.connect(b), b));
         pan.connect(dry); pan.connect(conv); conv.connect(wet); dry.connect(comp); wet.connect(comp); comp.connect(out); out.connect(vol); vol.connect(ctx.destination);
-        el.__g = { ctx, hp, lp, eq, pan, dry, wet, conv, comp, out, vol, room: 0, lfo: null };
+        el.__g = { ctx, src, hp, lp, eq, pan, dry, wet, conv, comp, out, vol, room: 0, lfo: null, ps: null };
+        try { const sk = (Store.settings.sound || {}).sink; if (sk && ctx.setSinkId && ctx.sinkId !== sk) ctx.setSinkId(sk).catch(() => {}); } catch (e) {}
         const resume = () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); };
         el.addEventListener('play', resume); resume();
         return el.__g;
@@ -98,6 +145,8 @@ const Direct = (() => {
         // YouTube tells how loud each song is: bring loud songs down to the same level
         const even = cfg.loud && cfg.loud !== 'off' && loudness > 0 ? Math.pow(10, -loudness / 20) : 1;
         s(g.comp.threshold, L[0]); s(g.comp.ratio, L[1]); s(g.out.gain, L[2] * even);
+        setPitch(g, cfg.pitch || 1);
+        if (g.ctx.state === 'suspended') g.ctx.resume().catch(() => {});
     }
 
     // ---------- an engine that looks like YT.Player ----------
@@ -186,7 +235,7 @@ const Direct = (() => {
             make();
         }
         // ----- controls -----
-        playVideo() { if (this.mode === 'iframe') return this.ifr && this.ifr.playVideo(); this.wantPlay = true; if (!this.a.src && this.id) return this.load(this.id, 0, true); this.a.play().catch(() => {}); }
+        playVideo() { if (this.mode === 'iframe') return this.ifr && this.ifr.playVideo(); this.wantPlay = true; if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); if (!this.a.src && this.id) return this.load(this.id, 0, true); this.a.play().catch(() => {}); }
         pauseVideo() { if (this.mode === 'iframe') return this.ifr && this.ifr.pauseVideo(); this.wantPlay = false; this.a.pause(); }
         stopVideo() { this.tok++; if (this.mode === 'iframe') { try { this.ifr.stopVideo(); } catch (e) {} } this.a.pause(); this.v.pause(); this.set(S.UNSTARTED); }
         seekTo(t) { if (this.mode === 'iframe') return this.ifr && this.ifr.seekTo(t, true); try { this.a.currentTime = t; this.v.currentTime = t; } catch (e) {} }
@@ -230,7 +279,7 @@ const Direct = (() => {
         // ----- effects -----
         fx(cfg) {
             if (this.mode !== 'direct' || (this.info && this.info.fxBlocked)) return;
-            const flat = !cfg || (cfg.gains.every((x) => !x) && !cfg.room && !cfg.spin && (!cfg.loud || cfg.loud === 'off') && !cfg.hp && !cfg.lp);
+            const flat = !cfg || (cfg.gains.every((x) => !x) && !cfg.room && !cfg.spin && (!cfg.loud || cfg.loud === 'off') && !cfg.hp && !cfg.lp && Math.abs((cfg.pitch || 1) - 1) < 1e-3);
             if (flat && !this.a.__g) return;                        // nothing to do: keep the plain element
             try { fxOnElement(this.a, cfg || { gains: [] }, this.loud); this.applyVol(); } catch (e) {}
         }
@@ -240,6 +289,8 @@ const Direct = (() => {
     function make(slotId, events) { const e = new HybridEngine(slotId, events); engines.push(e); return e; }
     function applyAll() { let cfg = null; try { cfg = Sound.config(); } catch (e) {} engines.forEach((e) => e.fx(cfg)); }
     const active = () => enabled() && engines.some((e) => e.mode === 'direct' && e.id);
-    return { available, enabled, make, applyFx: applyAll, active, resolve, engines };
+    // what plays the current song: Darcam's own audio (all effects) or YouTube's player (speed only)
+    const status = () => { const e = engines.find((x) => x.id && (x.state === 1 || x.state === 3 || x.state === 2)) || engines[0]; if (!e) return 'none'; if (e.mode === 'iframe') return 'youtube'; return e.info && e.info.fxBlocked ? 'raw' : 'direct'; };
+    return { available, enabled, make, applyFx: applyAll, active, resolve, engines, setSink, canPitch, status };
 })();
 window.Direct = Direct;
