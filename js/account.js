@@ -84,33 +84,46 @@ const Account = (() => {
     }
 
     // ---------- Google ----------
-    function loadGis() {
-        if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
-        return new Promise((ok, bad) => {
-            const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-            s.onload = ok; s.onerror = () => bad(new Error('Couldn’t load Google sign-in'));
-            document.head.appendChild(s);
+    // On the website: Darcam's own button sends you to Google's sign-in page, and Google sends you back
+    // with a sign-in token. In the phone and PC apps Google doesn't allow its sign-in, so the app opens
+    // your Darcam website in the browser, you sign in there, and the app is signed in too.
+    const G_KEY = 'dc_g_wait';
+    const backUrl = () => location.origin + location.pathname;
+    function googleRedirect(back) {
+        config().then((c) => {
+            if (!c.google) { UI.toast('Google sign-in isn’t set up on your Darcam website yet', 'error'); return; }
+            const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+            const w = { state: rnd(), nonce: rnd(), back: back || location.hash || '#/settings' };
+            sessionStorage.setItem(G_KEY, JSON.stringify(w));
+            location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+                client_id: c.google, redirect_uri: backUrl(), response_type: 'id_token', scope: 'openid email profile',
+                nonce: w.nonce, state: w.state, prompt: 'select_account',
+            });
         });
     }
-    // on the website: Google's own button. In the phone and PC apps Google doesn't allow its sign-in,
-    // so the app opens your Darcam website in the browser, you sign in there, and the app is signed in too.
-    async function googleButton(box, after) {
+    // back from Google: the token is in the address after #
+    (function backFromGoogle() {
+        const h = location.hash || '';
+        if (!/(^#|&)(id_token|error)=/.test(h)) return;
+        const q = new URLSearchParams(h.slice(1));
+        let w = null; try { w = JSON.parse(sessionStorage.getItem(G_KEY) || 'null'); } catch (e) {}
+        sessionStorage.removeItem(G_KEY);
+        history.replaceState(null, '', location.pathname + location.search + ((w && w.back) || '#/settings'));
+        if (!w || q.get('state') !== w.state) return;
+        if (q.get('error')) { setTimeout(() => UI.toast(q.get('error') === 'access_denied' ? 'Google sign-in was cancelled' : 'Google sign-in didn’t work: ' + q.get('error'), 'error'), 1500); return; }
+        const tok = q.get('id_token');
+        try { const pl = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); if (pl.nonce !== w.nonce) return; } catch (e) { return; }
+        const go = async () => {
+            try { const r = await call({ op: 'google', idToken: tok, device: device() }); signedIn(r); if (location.hash.startsWith('#/applink/') && typeof Pages !== 'undefined') Pages.go(); }
+            catch (e) { UI.toast(e.message, 'error'); }
+        };
+        setTimeout(go, 800);
+    })();
+    async function googleButton(box) {
         const c = await config();
         if (!c.google) { box.innerHTML = ''; return; }
-        if (!Site.onWeb()) {
-            box.innerHTML = `<button class="btn acct-g" type="button">${gLogo}<span>Continue with Google</span></button>`;
-            box.querySelector('button').onclick = appGoogle;
-            return;
-        }
-        try {
-            await loadGis();
-            google.accounts.id.initialize({ client_id: c.google, callback: async (resp) => {
-                try { const r = await call({ op: 'google', idToken: resp.credential, device: device() }); signedIn(r); if (after) after(); }
-                catch (e) { UI.toast(e.message, 'error'); }
-            } });
-            box.innerHTML = '';
-            google.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(360, box.clientWidth || 320) });
-        } catch (e) { box.innerHTML = `<small class="muted">${esc(e.message)}</small>`; }
+        box.innerHTML = `<button class="btn acct-g" type="button">${gLogo}<span>Continue with Google</span></button>`;
+        box.querySelector('button').onclick = Site.onWeb() ? () => googleRedirect() : appGoogle;
     }
     async function appGoogle() {
         try {
@@ -123,7 +136,7 @@ const Account = (() => {
                 if (Date.now() > until) { clearInterval(linkTimer); return; }
                 try {
                     const r = await call({ op: 'linkpoll', code: l.code, secret: l.secret, device: device() });
-                    if (!r.waiting) { clearInterval(linkTimer); document.querySelectorAll('.modal-wrap.show [data-close]').forEach((b) => b.click()); signedIn(r); }
+                    if (r.token) { clearInterval(linkTimer); document.querySelectorAll('.modal-wrap.show [data-close]').forEach((b) => b.click()); signedIn(r); }
                 } catch (e) { clearInterval(linkTimer); UI.toast(e.message, 'error'); }
             }, 2500);
         } catch (e) { UI.toast(e.message, 'error'); }
@@ -150,7 +163,7 @@ const Account = (() => {
             <div class="modal-actions"><button class="btn ghost" data-close>Not now</button></div></div>`, (m, close) => {
             const f = m.querySelector('[data-form]'), err = m.querySelector('[data-err]'), go = m.querySelector('[data-go]');
             const showErr = (t) => { err.textContent = t; err.hidden = !t; };
-            googleButton(m.querySelector('[data-g]'), () => { close(); if (after) after(); });
+            googleButton(m.querySelector('[data-g]'));
             m.querySelector("[data-switch]").onclick = (e) => {
                 mode = mode === 'login' ? 'register' : 'login';
                 m.querySelector('h3').textContent = mode === 'login' ? 'Sign in to sync' : 'Create your account';
