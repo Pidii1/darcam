@@ -87,8 +87,8 @@ const Theme = (() => {
                 <select class="field sm" data-look="start">${[['home', 'Home'], ['search', 'Search'], ['library', 'Library'], ['friends', 'Friends']].map(([k, n]) => `<option value="${k}" ${s.start === k ? 'selected' : ''}>${I18n.t(n)}</option>`).join('')}</select></label>
             <div class="set-row" data-go="#/sound"><span><b>Sound</b><small>Sound styles, equalizer, speed and loudness</small></span>${ic('chevronRight')}</div>
             <div class="set-row" data-go="#/stats"><span><b>Your stats</b><small>Streak, listening time and most played</small></span>${ic('chevronRight')}</div>
-            <label class="set-row"><span><b>Relax screen</b><small>A calm clock and lyrics when you leave the device with music on</small></span>
-                <select class="field sm" data-relax>${[[0, 'Off'], [2, 'After 2 minutes'], [5, 'After 5 minutes'], [10, 'After 10 minutes'], [20, 'After 20 minutes']].map(([k, n]) => `<option value="${k}" ${(+(Store.settings.relax ?? 10)) === k ? 'selected' : ''}>${I18n.t(n)}</option>`).join('')}</select></label>
+            <label class="set-row"><span><b>Ambient mode by itself</b><small>When music is playing and you leave the device alone, Ambient mode opens (clock, covers, lyrics)</small></span>
+                <select class="field sm" data-relax>${[[0, 'Off'], [1, 'After 1 minute'], [2, 'After 2 minutes'], [5, 'After 5 minutes'], [10, 'After 10 minutes'], [15, 'After 15 minutes'], [20, 'After 20 minutes'], [30, 'After 30 minutes']].map(([k, n]) => `<option value="${k}" ${(+(Store.settings.relax ?? 10)) === k ? 'selected' : ''}>${I18n.t(n)}</option>`).join('')}</select></label>
         </section>`;
     }
     function bindSettings(v) {

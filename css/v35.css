@@ -541,3 +541,88 @@ html[data-theme="light"] .dc-how ol { background: rgba(122,12,46,.05); }
 .ly-srcs:last-child .ly-src:last-child { border-radius: 0 0 var(--r-md) var(--r-md); }
 .dc-how { background: rgba(255, 214, 228, .05); border: 1px solid var(--line); border-top: 0; padding: 0 16px 14px; }
 html[data-theme="light"] .ly-src, html[data-theme="light"] .dc-how { background: rgba(255,255,255,.85); }
+
+/* 3.7.7: pop-ups from the Jam panel sit above it (they were behind its dark backdrop) */
+.modal-wrap { z-index: 130; }
+.menu { z-index: 125; }
+.toast, body.np-open .toast { z-index: 140; }
+
+/* friends: how far they are in their song */
+.fr-prog { display: block; height: 3px; margin-top: 6px; max-width: 220px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+.fr-prog i { display: block; height: 100%; width: 0; border-radius: inherit; background: #ff8db3; transition: width 1s linear; }
+
+/* a Jam invite with a Join button */
+.fr-invite { position: fixed; z-index: 9500; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 50%; width: min(440px, calc(100vw - 24px)); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px;
+  border-radius: 20px; background: rgba(28, 16, 22, .96); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 18px 50px rgba(0,0,0,.55); color: #fff;
+  transform: translate(-50%, -140%); opacity: 0; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+.fr-invite.show { transform: translate(-50%, 0); opacity: 1; }
+.fr-invite-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fr-invite-t b { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-invite-t small { color: rgba(255,255,255,.65); font-size: 12.5px; }
+.jam-fr-h { margin: 14px 0 6px; font-size: 13px; font-weight: 800; color: rgba(255,255,255,.7); }
+.jam-fr { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.jam-fr-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+.jam-fr-row > span:not(.pf-av) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.jam-fr-row b { font-size: 14px; font-weight: 750; } .jam-fr-row small { font-size: 12px; color: var(--muted); }
+
+/* ambient: no "now playing" pill (the big cover already says it), swipe the covers */
+.amb-now { display: none !important; }
+.amb-flow { touch-action: pan-y; cursor: grab; }
+.amb-flow.drag { cursor: grabbing; }
+.amb-flow.drag .amb-fc { transition: none !important; }
+
+/* 3.7.8 Jam: phone = bottom sheet with tabs, PC = lively side panel */
+.jam-person.live .jam-av { box-shadow: 0 0 0 2px #0a0a0b, 0 0 0 4px #3ee08f; transition: box-shadow .3s; }
+.jam-person.live .jam-av.host { box-shadow: 0 0 0 2px #0a0a0b, 0 0 0 4px #3ee08f, 0 0 0 6px #ff4f7e; }
+.jam-react { display: flex; align-items: center; gap: 4px; }
+.jam-react span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jam-react button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255,255,255,.06); font-size: 17px; cursor: pointer; transition: transform .15s, background .15s; padding: 0; }
+.jam-react button:hover { background: rgba(255,255,255,.12); }
+.jam-react button:active { transform: scale(1.3); }
+.jam-float { position: absolute; bottom: 90px; z-index: 5; font-size: 30px; pointer-events: none; animation: jamFloat 2.2s ease-out forwards; }
+body > .jam-float { position: fixed; z-index: 9400; }
+@keyframes jamFloat { 0% { transform: translateY(0) scale(.6); opacity: 0; } 12% { opacity: 1; transform: translateY(-20px) scale(1.15); } 100% { transform: translateY(-260px) scale(1); opacity: 0; } }
+.jam-panel { overflow: hidden; }
+.jam-invbox { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.05); }
+.jam-invbox > b { font-size: 13.5px; margin-bottom: 2px; }
+.jam-invbox > .btn { align-self: flex-start; margin-top: 4px; }
+.jam-tabs { display: flex; gap: 8px; }
+.jam-plist { display: flex; flex-direction: column; gap: 2px; }
+.jam-prow { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: default; }
+.jam-prow .jam-tx { flex: 1; }
+.jam-prow.can { cursor: pointer; } .jam-prow.can:hover { background: rgba(255,255,255,.06); }
+.jam-prow .ic { width: 18px; height: 18px; color: var(--muted); }
+.jam-grab { display: none; }
+.jam-sheet.phone .jam-grab { display: flex; justify-content: center; padding: 2px 0 4px; margin: -8px 0 -6px; cursor: grab; touch-action: none; }
+.jam-sheet.phone .jam-grab i { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.28); }
+.jam-sheet.phone .jam-head .btn { flex-shrink: 0; }
+/* the Jam bar above the player on phones (instead of the chip at the top) */
+.jam-chip.peek { top: auto; left: 10px; right: 10px; transform: none; height: 58px; padding: 6px 12px 6px 14px; border-radius: 18px 18px 14px 14px; justify-content: flex-start; gap: 10px;
+  background: linear-gradient(135deg, rgba(60,14,32,.97), rgba(36,10,22,.97)); border: 1px solid rgba(255,90,162,.28); box-shadow: 0 -8px 26px rgba(0,0,0,.45); touch-action: none; }
+.jam-chip.peek .jam-grab-l { position: absolute; top: 5px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 2px; background: rgba(255,255,255,.25); }
+.jam-pk-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.jam-pk-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.jam-pk-t small { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 650; color: #ffb3cf; }
+.jam-pk-t .jam-live { width: 7px; height: 7px; }
+@media (max-width: 820px) { body.in-jam.has-track .view { padding-bottom: calc(var(--tabs) + var(--sab) + var(--mini) + 98px); } }
+
+/* 3.8.0 account + sync */
+.acct-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(255,79,147,.16), rgba(229,36,59,.08)); border: 1px solid rgba(255,90,162,.22); }
+.acct-card > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.acct-card small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.acct-ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,79,147,.2); color: #ff8db3; flex-shrink: 0; }
+.acct-ic .ic { width: 20px; height: 20px; }
+.acct-m { display: flex; flex-direction: column; gap: 12px; width: min(380px, 100%); }
+.acct-m h3 { margin: 0; }
+.acct-m p { margin: 0; }
+.acct-gbox { min-height: 44px; display: flex; justify-content: center; }
+.acct-gbox:empty { display: none; }
+.acct-g { width: 100%; justify-content: center; gap: 10px; min-height: 44px; background: #fff !important; color: #1f1f1f !important; font-weight: 700; }
+.acct-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
+.acct-or::before, .acct-or::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.12); }
+.acct-form { display: flex; flex-direction: column; gap: 10px; }
+.acct-form .btn { justify-content: center; min-height: 44px; }
+.acct-err { margin: 0; color: #ff8b9b; font-size: 13px; }
+.acct-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.linkish { border: 0; background: none; color: #ff8db3; font: inherit; font-size: 13px; font-weight: 650; padding: 4px 0; cursor: pointer; }
+.linkish:hover { text-decoration: underline; }

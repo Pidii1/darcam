@@ -899,7 +899,7 @@ const Pages = (() => {
 
     // ---- Settings in categories: side tabs on a big screen, a row of tabs on a phone ----
     const SET_CATS = [
-        ['you', 'user', 'You & friends', 'Profile, Jam, backup'],
+        ['you', 'user', 'You & friends', 'Profile, account, Jam'],
         ['look', 'palette', 'Appearance', 'Theme, colour, language'],
         ['play', 'music', 'Playback & lyrics', 'Crossfade, sound, lyrics'],
         ['device', 'monitor', 'This device', 'Island, window, alerts'],
@@ -1020,8 +1020,9 @@ const Pages = (() => {
             <section data-cat="device" class="set-group desk-only"><h3>Keyboard shortcuts</h3>
                 <div class="kbd-list">${Shortcuts.LIST.map(([k, d]) => `<div><span>${esc(d)}</span><kbd>${esc(k)}</kbd></div>`).join('')}</div>
             </section>
+            ${typeof Account !== 'undefined' ? Account.sectionHTML() : ''}
             <section data-cat="you" class="set-group"><h3>Your data</h3>
-                <p class="muted small">Darcam has no accounts. Your playlists, likes and history stay on this device only. Make a backup to move them to another device.</p>
+                <p class="muted small">${typeof Account !== 'undefined' && Account.signedIn ? 'Your library syncs with your account. A backup file is still here if you want one.' : 'Without an account your playlists, likes and history stay on this device. Sign in above to sync them, or make a backup file.'}</p>
                 <div class="set-btns">
                     <button class="btn ghost" data-sact="export">${ic('download')}<span>Backup library</span></button>
                     <button class="btn ghost" data-sact="import">${ic('upload')}<span>Restore backup</span></button>
@@ -1042,9 +1043,6 @@ const Pages = (() => {
                     <div class="set-row"><span><b>Install Darcam</b><small>Open it from your home screen like a normal app</small></span><button class="btn primary sm" data-sact="install">Install</button></div>
                 </section>`;
             })()}
-            <section data-cat="about" class="set-group"><h3>Advanced</h3>
-                <div class="set-row"><span><b>Test search engine</b><small id="itResult">Checks search, autoplay, artist pages and charts</small></span><button class="btn ghost sm" data-sact="it-test">Test</button></div>
-            </section>
             <footer class="about"><span class="about-mark">${LOGO_SVG}</span><div><b>darcam</b><small>Version ${APP_VERSION} · no account, no ads</small></div></footer>
         </div>`);
         const v = view();
@@ -1084,6 +1082,7 @@ const Pages = (() => {
         if (andDl) fetch('version.json', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.android) andDl.href = j.android; }).catch(() => {});
         Theme.bindSettings(v);
         settingsTabs(v);
+        if (typeof Account !== 'undefined') Account.wire();
         const drawSrc = () => {
             const box = v.querySelector('#lySrcs'); if (!box) return;
             const list = Lyrics.sources();

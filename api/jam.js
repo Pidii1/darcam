@@ -44,6 +44,8 @@ async function redis(cmds) {
             case 'HGETALL': { const v = memGet(k); if (!v || !v.h) return []; return Object.entries(v.h).flat(); }
             case 'HLEN': { const v = memGet(k); return v && v.h ? Object.keys(v.h).length : 0; }
             case 'RPUSH': { const v = memGet(k) || { l: [], exp }; v.l = v.l || []; v.l.push(a[0]); v.exp = exp; mem.set(k, v); return v.l.length; }
+            case 'LRANGE': { const v = memGet(k); if (!v || !v.l) return []; const n = v.l.length, st = +a[0] < 0 ? n + (+a[0]) : +a[0], en = +a[1] < 0 ? n + (+a[1]) : +a[1]; return v.l.slice(Math.max(0, st), en + 1); }
+            case 'LTRIM': { const v = memGet(k); if (v && v.l) { const n = v.l.length, st = +a[0] < 0 ? n + (+a[0]) : +a[0], en = +a[1] < 0 ? n + (+a[1]) : +a[1]; v.l = v.l.slice(Math.max(0, st), en + 1); } return 'OK'; }
             case 'LLEN': { const v = memGet(k); return v && v.l ? v.l.length : 0; }
             case 'LPOP': { const v = memGet(k); if (!v || !v.l || !v.l.length) return null; return v.l.splice(0, +a[0] || 1); }
             case 'EXPIRE': { const v = memGet(k); if (v) v.exp = Date.now() + (+a[0]) * 1000; return v ? 1 : 0; }
@@ -54,7 +56,10 @@ async function redis(cmds) {
 }
 
 // ---------- helpers ----------
-const K = { room: (c) => 'jam2:' + c + ':room', mem: (c) => 'jam2:' + c + ':members', adds: (c) => 'jam2:' + c + ':adds', cmds: (c) => 'jam2:' + c + ':cmds' };
+const K = { room: (c) => 'jam2:' + c + ':room', mem: (c) => 'jam2:' + c + ':members', adds: (c) => 'jam2:' + c + ':adds', cmds: (c) => 'jam2:' + c + ':cmds', reacts: (c) => 'jam2:' + c + ':reacts' };
+// emoji reactions from the last 30 seconds
+const REACTS = ['❤️', '🔥', '😂', '👏', '🎉', '😭'];
+const recentReacts = (list, now) => parseList(list).filter((r) => r && now - (r.at || 0) < 30000);
 const cleanStr = (s, max) => String(s == null ? '' : s).replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, max);
 const cleanId = (s, max = 40) => String(s || '').replace(/[^A-Za-z0-9]/g, '').slice(0, max);
 function cleanCover(u) {
@@ -154,11 +159,12 @@ module.exports = async (req, res) => {
                 ['LPOP', K.adds(code), 50],
                 ['LPOP', K.cmds(code), 20],
                 ['HGETALL', K.mem(code)],
+                ['LRANGE', K.reacts(code), 0, -1],
             ]);
-            return out(200, { ok: true, adds: parseList(r[3]), cmds: parseList(r[4]), members: membersFrom(r[5], now) });
+            return out(200, { ok: true, adds: parseList(r[3]), cmds: parseList(r[4]), members: membersFrom(r[5], now), reacts: recentReacts(r[6], now) });
         }
         if (op === 'get') {             // friend: follow the host
-            const [s, flat] = await redis([['GET', K.room(code)], ['HGETALL', K.mem(code)]]);
+            const [s, flat, rx] = await redis([['GET', K.room(code)], ['HGETALL', K.mem(code)], ['LRANGE', K.reacts(code), 0, -1]]);
             if (!s) {
                 const [ended] = await redis([['GET', 'jam2:' + code + ':ended']]);
                 throw new Fail(ended ? 410 : 404, 'The Jam has ended');
@@ -170,7 +176,7 @@ module.exports = async (req, res) => {
             if (mine || all.length < 30) await redis([['HSET', K.mem(code), me, memberRec(false, mine && mine.joined)]]);
             const list = membersFrom(flat, now).filter((m) => m.id !== me);
             list.push({ id: me, name: myName, host: false, seen: now, joined: (mine && mine.joined) || now });
-            return out(200, publicRoom(room, list.sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0) || a.joined - b.joined)));
+            return out(200, { ...publicRoom(room, list.sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0) || a.joined - b.joined)), reacts: recentReacts(rx, now) });
         }
         if (op === 'add') {             // friend: add a song (lands in the host's queue)
             const t = cleanTrack(input.track);
@@ -194,6 +200,15 @@ module.exports = async (req, res) => {
             await redis([['RPUSH', K.cmds(code), JSON.stringify(cmd)], ['EXPIRE', K.cmds(code), TTL]]);
             return out(200, { ok: true });
         }
+        if (op === 'react') {           // anyone in the Jam: a quick emoji everyone sees
+            const e = String(input.emoji || '');
+            if (!REACTS.includes(e)) throw new Fail(400, 'Bad request');
+            const room = await loadRoom(code);
+            if (isKicked(room, me)) throw new Fail(403, 'The host removed you from the Jam');
+            const r = { id: crypto.randomBytes(5).toString('hex'), e, by: myName, byId: me, at: now };
+            await redis([['RPUSH', K.reacts(code), JSON.stringify(r)], ['LTRIM', K.reacts(code), -20, -1], ['EXPIRE', K.reacts(code), 600]]);
+            return out(200, { ok: true, react: r });
+        }
         if (op === 'kick') {            // host removes someone
             const room = await loadRoom(code);
             if (!safeEq(room.token, input.token || '')) throw new Fail(403, 'Only the host can do that');
@@ -210,7 +225,7 @@ module.exports = async (req, res) => {
         if (op === 'end') {             // host ends the Jam for everyone
             const room = await loadRoom(code);
             if (!safeEq(room.token, input.token || '')) throw new Fail(403, 'Only the host can do that');
-            await redis([['DEL', K.room(code)], ['DEL', K.mem(code)], ['DEL', K.adds(code)], ['DEL', K.cmds(code)], ['SET', 'jam2:' + code + ':ended', '1', 'EX', 3600]]);
+            await redis([['DEL', K.room(code)], ['DEL', K.mem(code)], ['DEL', K.adds(code)], ['DEL', K.cmds(code)], ['DEL', K.reacts(code)], ['SET', 'jam2:' + code + ':ended', '1', 'EX', 3600]]);
             return out(200, { ok: true });
         }
         throw new Fail(400, 'Unknown request');

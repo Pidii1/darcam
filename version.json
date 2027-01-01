@@ -1,15 +1,15 @@
 {
-  "version": "3.7.5",
+  "version": "3.8.0",
   "notes": [
-    "Pick your own accent colour: press + in Settings → Appearance",
-    "Tidier settings: the lyrics sources and the Discord Application ID now sit in the list like every other setting",
-    "Sound: the sound style you pick stays white and easy to read, also under the mouse",
-    "A Sound button in the player bar on the computer (next to 1×)",
-    "Fixed for real: the Dynamic Island on Windows and Android showed the song's cover in a box around it. The cover was being painted behind the whole island window; now it's only inside the island",
-    "Windows: the Dynamic Island no longer shows a dark box around it (Windows 11 was adding a frame to the island's window)",
-    "New Sound page, like Auvalys: every change is heard right away while the song plays"
+    "Accounts: sign in with Google or with an email and password (Settings → You & friends → Your account)",
+    "Your playlists, likes, history and settings sync to every device you sign in on. No more backup files",
+    "Changes on two devices at once are joined together, and songs or playlists you remove stay removed everywhere",
+    "The Relax screen is now Ambient mode: leave the device alone with music on and Ambient mode opens by itself. Choose after how many minutes in Settings → Appearance",
+    "New Jam look. On the phone it's a sheet from the bottom with Queue, People and Settings tabs, and a Jam bar above the player when it's closed (tap or pull it up)",
+    "On the computer the Jam panel shows who's active, emoji reactions everyone sees, and your friends to invite with one tap",
+    "Emoji reactions in a Jam: ❤️ 🔥 😂 👏 🎉 😭 float up on everyone's screen"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.7.5/Darcam-3_7_5.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.8.0/Darcam-3_8_0.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

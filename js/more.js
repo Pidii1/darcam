@@ -2,7 +2,7 @@
    car mode, Bahasa Melayu, story pictures, and playlist clean-up (duplicates, merge, smart playlists). */
 'use strict';
 
-const APP_VERSION = '3.7.5';
+const APP_VERSION = '3.8.0';
 const isCap = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const capPlugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland) || null;
 async function getText(url) {
@@ -328,7 +328,7 @@ const I18n = (() => {
         'Appearance': 'Paparan', 'Theme': 'Tema', 'Dark, light or follow your device': 'Gelap, terang atau ikut peranti', 'Dark': 'Gelap', 'Light': 'Terang', 'Auto': 'Auto', 'Accent colour': 'Warna aksen', 'Auto takes the colour from the song cover': 'Auto ambil warna dari kulit lagu',
         'Display size': 'Saiz paparan', 'Make everything smaller or bigger': 'Kecilkan atau besarkan semua', 'Small': 'Kecil', 'Large': 'Besar', 'Larger': 'Lebih besar', 'Bold text': 'Teks tebal', 'Easier to read': 'Lebih mudah dibaca',
         'Open on': 'Buka di', 'The page Darcam shows when it starts': 'Halaman yang Darcam tunjuk bila mula', 'Sound styles, equalizer, speed and loudness': 'Gaya bunyi, equalizer, kelajuan dan kekuatan', 'Streak, listening time and most played': 'Berturut-turut, masa mendengar dan paling kerap',
-        'Relax screen': 'Skrin rehat', 'A calm clock and lyrics when you leave the device with music on': 'Jam dan lirik yang tenang bila anda tinggalkan peranti dengan muzik terpasang', 'After 2 minutes': 'Selepas 2 minit', 'After 5 minutes': 'Selepas 5 minit', 'After 10 minutes': 'Selepas 10 minit', 'After 20 minutes': 'Selepas 20 minit',
+        'Relax screen': 'Skrin rehat', 'A calm clock and lyrics when you leave the device with music on': 'Jam dan lirik yang tenang bila anda tinggalkan peranti dengan muzik terpasang', 'Ambient mode by itself': 'Mod Ambient sendiri', 'When music is playing and you leave the device alone, Ambient mode opens (clock, covers, lyrics)': 'Bila muzik dimainkan dan peranti dibiarkan, mod Ambient dibuka (jam, cover, lirik)', 'After 1 minute': 'Selepas 1 minit', 'After 15 minutes': 'Selepas 15 minit', 'After 30 minutes': 'Selepas 30 minit', 'After 2 minutes': 'Selepas 2 minit', 'After 5 minutes': 'Selepas 5 minit', 'After 10 minutes': 'Selepas 10 minit', 'After 20 minutes': 'Selepas 20 minit',
         'Live performances': 'Persembahan langsung', 'Featured on': 'Ditampilkan dalam', 'About': 'Tentang', 'Read more': 'Baca lagi', 'Show less': 'Kurangkan', 'followers': 'pengikut', 'Your year in music': 'Tahun muzik anda', 'From the cover': 'Dari kulit lagu',
         'Style': 'Gaya', 'Shape, background, cover, visualizer, glow, position and more': 'Bentuk, latar, sampul, visualizer, cahaya, kedudukan dan lain-lain', 'Customize': 'Ubah', 'Dynamic Island style': 'Gaya Dynamic Island',
         'Closed': 'Tutup', 'Open': 'Buka', 'Lyrics page': 'Halaman lirik', 'Ready-made styles': 'Gaya siap', 'Shape': 'Bentuk', 'Notch': 'Takuk', 'Floating pill': 'Pil terapung', 'Compact': 'Kecil', 'Background': 'Latar',
@@ -718,6 +718,7 @@ const Tidy = (() => {
         if (!LS.get('dc_vbg_251', false)) { LS.set('dc_vbg_251', true); if ((Store.settings.videoBg || 'off') === 'off') Store.setSetting('videoBg', 'wifi'); }
         try { Profiles.start(); } catch (e) { console.warn(e); }
         try { Friends.start(); } catch (e) { console.warn(e); }
+        try { if (typeof Account !== 'undefined') Account.start(); } catch (e) { console.warn(e); }
         I18n.start();
         // after an update: say which version you're on now
         const last = LS.get('dc_last_version', '');

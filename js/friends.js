@@ -8,7 +8,7 @@ const Friends = (() => {
     let data = { friends: [], requests: [], messages: [] };
     let seenMsgs = new Set(LS.get('dc_friend_seen', []));
     let seenReqs = new Set();
-    let timer = null, busy = false, lastPicSent = '';
+    let timer = null, busy = false, lastPicSent = '', skew = 0, lastSync = 0;
     const share = () => LS.get('dc_friend_share', true);
 
     async function call(body) {
@@ -66,10 +66,12 @@ const Friends = (() => {
             await ensure();
             const p = profile(), t = Player.current();
             const body = { op: 'sync', ...auth(), name: p.name, share: share(), findable: LS.get('dc_friend_findable', true),
-                now: share() && t && !t.pending ? { ...slim(t), playing: !!Player.state.playing } : null,
+                now: share() && t && !t.pending ? { ...slim(t), playing: !!Player.state.playing, pos: Player.time() } : null,
                 jam: share() && typeof Jam !== 'undefined' && Jam.active ? { room: Jam.room, host: Jam.host } : null };
             if ((p.pic64 || '') !== lastPicSent) { body.pic = p.pic64 || ''; }
             const r = await call(body);
+            if (r.now) skew = Date.now() - r.now;       // server time → this device's clock
+            lastSync = Date.now();
             lastPicSent = p.pic64 || '';
             pushTaste();
             const prevFriends = new Set(data.friends.map((f) => f.code));
@@ -79,7 +81,7 @@ const Friends = (() => {
             data.messages.forEach((m) => {
                 if (seenMsgs.has(m.id)) return;
                 seenMsgs.add(m.id);
-                if (m.kind === 'jam') UI.toast(`${m.name} invited you to a Jam`);
+                if (m.kind === 'jam') { if (!force && Date.now() - (m.at + skew) < 10 * 60000) inviteBanner(m); }
                 else if (m.kind === 'song') UI.toast(`${m.name} sent you “${m.track.name}”`);
             });
             if (prevFriends.size) data.friends.forEach((f) => { if (!prevFriends.has(f.code)) UI.toast(`You and ${f.name} are friends now`, 'success'); });
@@ -96,14 +98,51 @@ const Friends = (() => {
         const n = data.requests.length + data.messages.filter((m) => !LS.get('dc_friend_read', []).includes(m.id)).length;
         document.querySelectorAll('[data-friends-badge]').forEach((b) => { b.textContent = n > 9 ? '9+' : String(n); b.hidden = !n; });
     }
-    const syncSoon = debounce(() => sync(), 2500);
+    const syncSoon = debounce(() => sync(), 700);
+    // friends' songs come in almost live: every 4 s while Friends is open, every 12 s otherwise
+    const every = () => (location.hash.startsWith('#/friends') ? 4000 : 12000);
     function start() {
         Bus.on('track', syncSoon);
         Bus.on('state', syncSoon);
-        timer = setInterval(() => { if (!document.hidden) sync(); }, 20000);
+        Bus.on('seek', syncSoon);
+        timer = setInterval(() => { if (!document.hidden && Date.now() - lastSync >= every()) sync(); }, 1000);
+        setInterval(paintProgress, 1000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
         setTimeout(() => sync(), 4000);
     }
+
+    // how far a friend is in their song, moving along between syncs
+    function paintProgress() {
+        document.querySelectorAll('.fr-prog').forEach((b) => {
+            const d = +b.dataset.dur || 0; if (!d) return;
+            let p = +b.dataset.pos || 0;
+            if (b.dataset.live === '1') p += (Date.now() - skew - (+b.dataset.at || 0)) / 1000;
+            b.firstElementChild.style.width = Math.max(0, Math.min(100, (p / d) * 100)).toFixed(1) + '%';
+        });
+    }
+    // a Jam invite pops up with a Join button: no code or QR needed
+    function inviteBanner(m) {
+        document.querySelectorAll('.fr-invite').forEach((x) => x.remove());
+        const el = document.createElement('div');
+        el.className = 'fr-invite';
+        el.innerHTML = `${avatar(m, 'md')}<span class="fr-invite-t"><b>${esc(m.name)}</b><small>invited you to their Jam</small></span>
+            <button class="btn ghost sm" data-inv-later>Later</button><button class="btn primary sm" data-inv-join>${ic('users')}<span>Join</span></button>`;
+        document.body.appendChild(el); hydrateIcons(el);
+        requestAnimationFrame(() => el.classList.add('show'));
+        const bye = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 350); };
+        el.querySelector('[data-inv-later]').onclick = bye;
+        el.querySelector('[data-inv-join]').onclick = () => { bye(); clearMsgs([m.id]); Jam.join(m.room); };
+        setTimeout(bye, 30000);
+        try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+        // Darcam in the background: a system notification as well
+        try {
+            if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+                const n = new Notification(`${m.name} invited you to a Jam`, { body: 'Tap to join and listen together', icon: 'img/apple-touch-icon.png', tag: 'jam-' + m.room });
+                n.onclick = () => { try { window.focus(); } catch (e) {} n.close(); bye(); clearMsgs([m.id]); Jam.join(m.room); };
+            }
+        } catch (e) {}
+    }
+    function askNotify() { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {} }
 
     // ---------- actions ----------
     async function addByCode(code) {
@@ -183,7 +222,7 @@ const Friends = (() => {
         try { await sync(true); } catch (e) {
             v.innerHTML = `<div class="page"><h1 class="page-h">Friends</h1><div class="empty big">${ic('info')}<p>${esc(e.message)}</p></div></div>`; hydrateIcons(v); return;
         }
-        renderPage(true);
+        renderPage(true); askNotify();
         LS.set('dc_friend_read', data.messages.map((m) => m.id)); badge();
     }
     function renderPage(force) {
@@ -211,7 +250,7 @@ const Friends = (() => {
             ${data.friends.length ? data.friends.map((f) => `<div class="fr-row friend">
                 <span class="fr-av-wrap">${avatar(f, 'md')}${f.online ? '<i class="fr-dot"></i>' : ''}</span>
                 <span class="fr-tx"><b>${esc(f.name)}</b>
-                    ${f.now ? `<small class="fr-song ${f.now.playing ? 'live' : ''}">${f.now.playing ? '<i class="fr-eq"><i></i><i></i><i></i></i>' : ''}<img src="${esc(f.now.cover || `https://i.ytimg.com/vi/${f.now.id}/mqdefault.jpg`)}" alt="">${esc(f.now.name)} · ${esc(f.now.artist)}</small>` : `<small>${esc(lastSeen(f.seen))}</small>`}
+                    ${f.now ? `<small class="fr-song ${f.now.playing ? 'live' : ''}">${f.now.playing ? '<i class="fr-eq"><i></i><i></i><i></i></i>' : ''}<img src="${esc(f.now.cover || `https://i.ytimg.com/vi/${f.now.id}/mqdefault.jpg`)}" alt="">${esc(f.now.name)} · ${esc(f.now.artist)}</small>${f.now.dur ? `<span class="fr-prog" data-pos="${f.now.pos || 0}" data-at="${f.now.at || 0}" data-dur="${f.now.dur}" data-live="${f.now.playing ? 1 : 0}"><i></i></span>` : ''}` : `<small>${esc(lastSeen(f.seen))}</small>`}
                     ${f.jam ? `<small class="fr-jam">${ic('users')} In a Jam</small>` : ''}</span>
                 ${f.jam ? `<button class="btn primary sm" data-join="${esc(f.jam.room)}">Join Jam</button>` : f.now ? `<button class="icon-btn" data-playf="${esc(f.code)}" aria-label="Play this song">${ic('play')}</button>` : ''}
                 <button class="icon-btn sm" data-fmore="${esc(f.code)}" aria-label="More">${ic('more')}</button></div>`).join('')
@@ -223,7 +262,7 @@ const Friends = (() => {
         if (v.dataset.frh === html && !force) return;
         v.dataset.frh = html;
         v.innerHTML = html; hydrateIcons(v);
-        wire(v, inJam);
+        wire(v, inJam); paintProgress();
     }
     function wire(v, inJam) {
         const msg = (id) => data.messages.find((m) => m.id === id);
@@ -284,5 +323,5 @@ const Friends = (() => {
         setTimeout(() => addByCode(r.id), 600);
     }
     if (typeof Pages !== 'undefined' && Pages.addRoute) { Pages.addRoute('friends', page); Pages.addRoute('friend', friendLink); }
-    return { start, sync, sendSong, inviteToJam, addByCode, taste, myTaste, profile, get ready() { return !!Site.api('friends.php'); }, get code() { return me && me.code; }, get friends() { return data.friends; } };
+    return { start, sync, sendSong, inviteToJam, pickFriends, avatar, get list() { return data.friends; }, addByCode, taste, myTaste, profile, get ready() { return !!Site.api('friends.php'); }, get code() { return me && me.code; }, get friends() { return data.friends; } };
 })();

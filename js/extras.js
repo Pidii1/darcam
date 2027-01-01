@@ -584,7 +584,7 @@ const Karaoke = (() => {
 const Ambient = (() => {
     // A big "stage" screen for a TV, a desk or a party: the cover in a 3D row with the songs before and after it,
     // a huge glassy clock, what's next on the left, the lyrics on the right and a curved progress line.
-    let el = null, raf = 0, lastKey = '', lastQ = '', idle = 0, cols = ['#ff2d87', '#e5243b', '#3a0d1d'], blobs = [], lastLy = '', arcLen = 0;
+    let swiped = false, el = null, raf = 0, lastKey = '', lastQ = '', idle = 0, cols = ['#ff2d87', '#e5243b', '#3a0d1d'], blobs = [], lastLy = '', arcLen = 0;
     const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     const yt = (src) => /i\.ytimg\.com\/vi\/[^/]+\/(hq|sd)default/.test(src || '');
     function colours(src) {
@@ -610,6 +610,7 @@ const Ambient = (() => {
         document.body.appendChild(el);
         el.addEventListener('click', (e) => {
             const b = e.target.closest('[data-a]'); wake();
+            if (swiped) { swiped = false; return; }
             const c = e.target.closest('.amb-fc[data-k]'); if (c && !b) { const k = +c.dataset.k; if (k > 0) for (let n = 0; n < k; n++) Player.next(); else if (k < 0) Player.prev(); return; }
             if (!b) return; const a = b.dataset.a;
             if (a === 'close') close(); else if (a === 'toggle') Player.toggle(); else if (a === 'next') Player.next(); else if (a === 'prev') Player.prev();
@@ -617,14 +618,39 @@ const Ambient = (() => {
             else if (a === 'like') { const cur = Player.current(); if (cur) { Store.toggleLike(cur); paintLike(); } }
         });
         el.addEventListener('pointermove', wake);
-        if (!opts.relax) { try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {} }
+        // drag the covers sideways to change song: left for the next one, right for the one before
+        const flow = el.querySelector('.amb-flow');
+        let x0 = null, dx = 0, pid = null;
+        flow.addEventListener('pointerdown', (e) => { if (!e.target.closest('.amb-fc') || e.button > 0) return; x0 = e.clientX; dx = 0; pid = e.pointerId; });
+        el.addEventListener('pointermove', (e) => {
+            if (x0 == null || e.pointerId !== pid) return;
+            dx = e.clientX - x0;
+            if (!flow.classList.contains('drag') && Math.abs(dx) > 8) { flow.classList.add('drag'); try { flow.setPointerCapture(pid); } catch (er) {} }
+            if (flow.classList.contains('drag')) { flow.style.transition = 'none'; flow.style.transform = `translateX(${(dx * 0.8).toFixed(1)}px)`; }
+        });
+        const endSwipe = (e) => {
+            if (x0 == null || (e && e.pointerId !== pid)) return;
+            const was = flow.classList.contains('drag'); x0 = null; flow.classList.remove('drag');
+            if (!was) return;
+            swiped = true; setTimeout(() => (swiped = false), 60);
+            const card = flow.querySelector('.amb-fc.cur'), w = card ? card.offsetWidth * 0.74 : 200;
+            const P = Player.state, hasNext = P.index < (P.queue || []).length - 1;
+            flow.style.transition = 'transform .32s cubic-bezier(.2,.8,.2,1)';
+            if (dx < -60 && hasNext) { flow.style.transform = `translateX(${-w}px)`; flow.dataset.going = '1'; setTimeout(() => Player.next(), 200); }
+            else if (dx > 60) { flow.style.transform = `translateX(${w}px)`; flow.dataset.going = '1'; setTimeout(() => Player.prev(), 200); }
+            else flow.style.transform = '';
+            setTimeout(() => { if (flow.dataset.going) { delete flow.dataset.going; flow.style.transition = 'transform .3s'; flow.style.transform = ''; } }, 1500);
+        };
+        el.addEventListener('pointerup', endSwipe); el.addEventListener('pointercancel', endSwipe);
+        if (!opts.auto) { try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {} }
+        el.classList.toggle('auto', !!opts.auto);
         document.addEventListener('fullscreenchange', onFs); document.addEventListener('keydown', onKey, true);
         blobs = Array.from({ length: 5 }, (_, i) => ({ a: Math.random() * 6.3, s: 0.05 + Math.random() * 0.08, r: 0.35 + Math.random() * 0.3, c: i % 3, o: Math.random() * 6.3 }));
         lastKey = ''; lastQ = ''; lastLy = ''; arcLen = 0; wake(); paintLike(); raf = requestAnimationFrame(frame);
     }
     function paintLike() { if (!el) return; const t = Player.current(), b = el.querySelector('[data-a="like"]'); if (!b || !t) return; const on = Store.isLiked(t.id); b.innerHTML = ic(on ? 'heartFill' : 'heart'); b.classList.toggle('on', on); }
     function wake() { idle = performance.now(); if (el) el.classList.remove('calm'); }
-    function onFs() { if (!document.fullscreenElement && el && !el.classList.contains('relax')) close(); }
+    function onFs() { if (!document.fullscreenElement && el && !el.classList.contains('auto')) close(); }
     function onKey(e) { if (!el) return; if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === ' ') { e.preventDefault(); Player.toggle(); wake(); } else if (e.key === 'ArrowRight') { Player.next(); wake(); } else if (e.key === 'ArrowLeft') { Player.prev(); wake(); } }
     function close() {
         cancelAnimationFrame(raf);
@@ -674,7 +700,9 @@ const Ambient = (() => {
         // the row of covers: three before, the song, three after
         const flow = el.querySelector('.amb-flow'); let h = '';
         for (let k = -3; k <= 3; k++) { const s = k === 0 ? t : q[i + k]; if (s) h += card(s, k); }
-        flow.innerHTML = h;
+        const going = flow.dataset.going; delete flow.dataset.going;
+        flow.innerHTML = going ? h.replace(/class="amb-fc /g, 'class="amb-fc in ') : h;
+        if (going || flow.style.transform) { flow.style.transition = 'none'; flow.style.transform = ''; }
         requestAnimationFrame(() => flow.querySelectorAll('.amb-fc').forEach((c) => c.classList.add('in')));
         // up next
         const nx = q.slice(i + 1, i + 5), rest = q.slice(i + 1);
@@ -707,9 +735,10 @@ const Ambient = (() => {
         const ck = el.querySelector('.amb-clock'), c = clock(); if (ck.textContent !== c) { ck.textContent = c; el.querySelector('.amb-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); }
         // curved progress line
         const p = P.duration ? Math.min(1, tm / P.duration) : 0, fg = el.querySelector('.amb-arc .fg');
-        if (!arcLen) { try { arcLen = fg.getTotalLength(); fg.style.strokeDasharray = arcLen; } catch (e) { arcLen = 1000; } }
-        fg.style.strokeDashoffset = (arcLen * (1 - p)).toFixed(1);
-        try { const pt = fg.getPointAtLength(arcLen * p), svg = el.querySelector('.amb-arc'), r = svg.getBoundingClientRect(), wr = svg.parentElement.getBoundingClientRect(); const kn = el.querySelector('.amb-knob'); kn.style.transform = `translate(${(r.left - wr.left + pt.x / 1000 * r.width).toFixed(1)}px, ${(r.top - wr.top + pt.y / 70 * r.height).toFixed(1)}px)`; } catch (e) {}
+        const bgp = el.querySelector('.amb-arc .bg');
+        if (!arcLen) { try { arcLen = bgp.getTotalLength(); } catch (e) { arcLen = 992; } }
+        const fx = (4 + 992 * p).toFixed(1); if (fg.dataset.x !== fx) { fg.dataset.x = fx; fg.setAttribute('d', `M4 35 L${fx} 35`); fg.style.opacity = p > 0.002 ? 1 : 0; }
+        try { const pt = bgp.getPointAtLength(arcLen * p), svg = el.querySelector('.amb-arc'), r = svg.getBoundingClientRect(), wr = svg.parentElement.getBoundingClientRect(); const kn = el.querySelector('.amb-knob'); kn.style.transform = `translate(${(r.left - wr.left + pt.x / 1000 * r.width).toFixed(1)}px, ${(r.top - wr.top + pt.y / 70 * r.height).toFixed(1)}px)`; } catch (e) {}
         const cu = fmtTime(tm); const ce = el.querySelector('.amb-cur'); if (ce.textContent !== cu) { ce.textContent = cu; el.querySelector('.amb-dur').textContent = fmtTime(P.duration || 0); }
         const pb = el.querySelector('[data-a="toggle"]'), k = P.playing ? 'pause' : 'play'; if (pb.dataset.icon !== k) { pb.dataset.icon = k; pb.innerHTML = ic(k); }
         el.classList.toggle('paused', !P.playing);
@@ -878,6 +907,8 @@ const Jam = (() => {
         return j;
     }
     const vid = (t) => t && (t.youtube_id || t.id);
+    // the same song even when one side swapped a music video for the song's own audio
+    const same = (t, id) => !!t && (t.youtube_id === id || t.audioOf === id || t.id === id);
     const isSuggested = (t) => !t._by && !t._from && (t._auto || t.smart);
     const slim = (t) => t && ({ id: vid(t), name: T.title(t), artist: T.artist(t), dur: Math.round((t.duration_ms || 0) / 1000), cover: T.cover(t), by: t._by || '', auto: isSuggested(t) ? 1 : 0, from: (!t._by && t._from) || '' });
     const toTrack = (x) => ({ id: x.id, youtube_id: x.id, name: x.name, artists: [{ name: x.artist || 'Unknown', id: '' }], album: { name: x.artist, images: [{ url: x.cover || `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg` }] },
@@ -946,14 +977,15 @@ const Jam = (() => {
         const upcoming = P.queue.slice(P.index + 1, P.index + 51);
         try {
             const r = await call({ op: 'state', room: J.room, token: J.token, track: slim(t), queue: upcoming.map(slim), pos: Player.time(),
-                playing: !!(t && J.intent), rate: P.rate || 1, control: J.control, autoplay: J.autoplay });
+                playing: !!(t && J.intent), rate: Player.effRate ? Player.effRate() : (P.rate || 1), control: J.control, autoplay: J.autoplay });
             const before = J.members.map((m) => m.id);
             J.members = r.members || J.members;
             if (before.length) J.members.forEach((m) => { if (!m.host && !before.includes(m.id)) toast(`${m.name} joined the Jam`); });
             (r.adds || []).forEach(addFromFriend);
             (r.cmds || []).forEach(runCmd);
+            gotReacts(r.reacts);
             J.track = slim(Player.current()); J.queue = Player.state.queue.slice(Player.state.index + 1, Player.state.index + 51).map(slim);
-            J.hostState = { playing: J.intent, pos: Player.time(), at: Date.now(), rate: P.rate || 1, dur: P.duration };
+            J.hostState = { playing: J.intent, pos: Player.time(), at: Date.now(), rate: Player.effRate ? Player.effRate() : (P.rate || 1), dur: P.duration };
             saveQueue();
             paint(); renderPanel();
             J.miss = 0;
@@ -977,11 +1009,12 @@ const Jam = (() => {
             Bus.emit('queue', P);
         }
         toast(`${x.by} added “${x.name}”`);
+        seenActive(x.by, `${x.by} added a song`);
     }
     function findUpcoming(id, i) {
         const P = Player.state;
         let k = P.index + 1 + (i || 0);
-        if (!P.queue[k] || vid(P.queue[k]) !== id) k = P.queue.findIndex((q, n) => n > P.index && vid(q) === id);
+        if (!same(P.queue[k], id)) k = P.queue.findIndex((q, n) => n > P.index && same(q, id));
         return k > P.index ? k : -1;
     }
     function runCmd(c) {
@@ -1039,9 +1072,10 @@ const Jam = (() => {
         J.miss = 0;
         if (J.lastVer >= 0 && g.ver !== J.lastVer) {
             const old = new Set(J.queue.map((q) => q.id + '|' + (q.by || '')));
-            (g.queue || []).forEach((q) => { if (q.by && q.by !== myName() && !old.has(q.id + '|' + q.by)) toast(`${q.by} added “${q.name}”`); });
+            (g.queue || []).forEach((q) => { if (q.by && q.by !== myName() && !old.has(q.id + '|' + q.by)) { toast(`${q.by} added “${q.name}”`); seenActive(q.by, `${q.by} added a song`); } });
         }
         J.lastVer = g.ver; J.members = g.members || []; J.name = g.name; J.queue = g.queue || []; J.control = !!g.control; J.hostName = (g.host || {}).name;
+        gotReacts(g.reacts);
         J.track = (g.host || {}).track; J.hostState = { ...(g.host || {}), at: (g.host || {}).at + (Date.now() - g.now) };   // host time → this device's clock
         paint(); renderPanel();
         follow(g);
@@ -1051,15 +1085,17 @@ const Jam = (() => {
         if (!h.track) return;
         const target = h.pos + (h.playing ? ((g.now - h.at) / 1000) * (h.rate || 1) : 0) + 0.25;   // + time for the answer to arrive
         const cur = Player.current();
-        if (!cur || vid(cur) !== h.track.id) {
-            P0.playList([toTrack(h.track)], 0, { type: 'jam', name: 'Jam' });
+        if (!same(cur, h.track.id)) {
+            // play exactly what the host plays: no swapping to another version here
+            const t = toTrack(h.track); t._sv = 1;
+            P0.playList([t], 0, { type: 'jam', name: 'Jam' });
             J.seekTo = target + 1.2;
             if (!h.playing) J.pauseAfterLoad = true;
             return;
         }
         if (J.seekTo != null && Player.state.playing) { Player.seek(J.seekTo); J.seekTo = null; }
         if (J.pauseAfterLoad && Player.state.playing) { P0.pause(); J.pauseAfterLoad = false; }
-        if ((Player.state.rate || 1) !== (h.rate || 1)) Player.setRate(h.rate || 1);
+        if (Player.setJamRate) Player.setJamRate(h.rate || 1);
         if (J.hold && Date.now() < J.hold) return;       // just pressed a button: give the host a moment
         // every pause button goes through the Jam, so a pause here came from the phone itself
         // (app in the background, call, etc.): keep following the host
@@ -1128,6 +1164,7 @@ const Jam = (() => {
     function stop() {
         if (!J) return;
         clearInterval(J.timer);
+        if (!J.host && Player.setJamRate) Player.setJamRate(null);   // back to this device's own speed
         J = null; forget(); paint(); closePanel();
     }
     function leave(quiet) {
@@ -1158,6 +1195,32 @@ const Jam = (() => {
         } else join(s.room, true);
     }, 2500);
 
+    // ---------------- reactions and who's active ----------------
+    const EMOJI = ['❤️', '🔥', '😂', '👏', '🎉', '😭'];
+    const seenRx = new Set();
+    function seenActive(name, text) { if (!J) return; J.activeAt = J.activeAt || {}; J.activeAt[name] = Date.now(); J.activity = { text, at: Date.now() }; if (panelEl) renderPanel(); }
+    function gotReacts(list) {
+        if (!J || !Array.isArray(list)) return;
+        list.forEach((r) => {
+            if (!r || seenRx.has(r.id)) return; seenRx.add(r.id);
+            if (r.byId === me) return;                     // mine already flew up when I pressed it
+            floatReact(r.e); seenActive(r.by, `${r.by} reacted ${r.e}`);
+        });
+    }
+    function floatReact(e) {
+        const host = (panelEl && panelEl.querySelector('.jam-panel')) || document.body;
+        const f = document.createElement('span'); f.className = 'jam-float'; f.textContent = e;
+        f.style.left = (55 + Math.random() * 35) + '%';
+        host.appendChild(f); setTimeout(() => f.remove(), 2300);
+    }
+    async function react(e) {
+        if (!J) return;
+        floatReact(e); seenActive(myName(), `You reacted ${e}`);
+        try { const r = await call({ op: 'react', room: J.room, emoji: e }); if (r.react) seenRx.add(r.react.id); }
+        catch (er) { toast(er.message, 'error'); }
+    }
+    const small = () => matchMedia('(max-width: 820px)').matches;
+
     // ---------------- screen ----------------
     const invite = () => (J ? (Site.base() ? Site.base() + '#/jam/' + J.room : '') : '');
     function paint() {
@@ -1166,8 +1229,22 @@ const Jam = (() => {
         document.body.classList.add('in-jam');
         if (!chip) { chip = document.createElement('button'); chip.id = 'jamChip'; chip.className = 'jam-chip'; chip.onclick = openPanel; document.body.appendChild(chip); }
         const avs = J.members.slice(0, 4).map((m) => avatar(m.name, 'xs')).join('');
-        chip.innerHTML = `<i class="jam-live"></i><span>Jam</span><span class="jam-avs">${avs}</span>${J.members.length > 4 ? `<span>+${J.members.length - 4}</span>` : ''}`;
+        const more = J.members.length > 4 ? `<span>+${J.members.length - 4}</span>` : '';
+        chip.classList.toggle('peek', small());
+        if (small()) {
+            // phone: the Jam sits as a bar above the player; tap it or pull it up to open
+            const bar = document.getElementById('bar'), r = bar && bar.getBoundingClientRect();
+            chip.style.bottom = r && r.height ? Math.max(8, innerHeight - r.top + 6) + 'px' : '';
+            chip.innerHTML = `<i class="jam-grab-l"></i><span class="jam-pk-t"><b>${esc(J.host ? myName() + '’s Jam' : (J.name || 'Jam'))}</b><small><i class="jam-live"></i>${J.members.length} ${J.members.length === 1 ? 'person' : 'people'} · tap to open</small></span><span class="jam-avs">${avs}</span>${more}`;
+        } else { chip.style.bottom = ''; chip.innerHTML = `<i class="jam-live"></i><span>Jam</span><span class="jam-avs">${avs}</span>${more}`; }
     }
+    addEventListener('resize', debounce(() => { paint(); if (panelEl) renderPanel(true); }, 200));
+    document.addEventListener('pointerdown', (e) => {
+        const c = e.target.closest('#jamChip.peek'); if (!c) return;
+        const y0 = e.clientY;
+        const up = (ev) => { removeEventListener('pointerup', up); if (y0 - ev.clientY > 30) openPanel(); };
+        addEventListener('pointerup', up);
+    });
     let panelEl = null, progTimer = null;
     function openPanel() {
         if (!J) return;
@@ -1178,6 +1255,14 @@ const Jam = (() => {
             document.body.appendChild(panelEl);
             panelEl.addEventListener('click', onPanelClick);
             panelEl.addEventListener('pointerdown', onGrip);
+            panelEl.addEventListener('pointerdown', (e) => {
+                if (!small() || !e.target.closest('.jam-grab')) return;
+                const pn = panelEl.querySelector('.jam-panel'), y0 = e.clientY; let dy = 0;
+                pn.style.transition = 'none';
+                const mv = (ev) => { dy = Math.max(0, ev.clientY - y0); pn.style.transform = `translateY(${dy}px)`; };
+                const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); pn.style.transition = ''; pn.style.transform = ''; if (dy > 110) closePanel(); };
+                addEventListener('pointermove', mv); addEventListener('pointerup', up);
+            });
             panelEl.addEventListener('change', (e) => {
                 if (!J || !J.host) return;
                 if (e.target.id === 'jamControl') { J.control = e.target.checked; LS.set('dc_jam_control', J.control); toast(J.control ? 'Friends can play, pause and skip' : 'Only you can control the music'); }
@@ -1192,6 +1277,8 @@ const Jam = (() => {
     function closePanel() { if (!panelEl) return; const x = panelEl; panelEl = null; clearInterval(progTimer); x.classList.remove('show'); setTimeout(() => x.remove(), 250); }
     function paintProgress() {
         if (!panelEl || !J) return;
+        const act = J.activeAt || {};
+        panelEl.querySelectorAll('.jam-person.live').forEach((p) => { if (!act[p.dataset.name] || Date.now() - act[p.dataset.name] > 8000) p.classList.remove('live'); });
         const bar = panelEl.querySelector('.jam-prog i'); if (!bar) return;
         const h = J.hostState || {};
         const dur = J.host ? Player.state.duration : ((J.track && J.track.dur) || 0);
@@ -1216,33 +1303,59 @@ const Jam = (() => {
             ${byChip(q)}
             <button class="icon-btn sm" data-jam="more" data-i="${i}" aria-label="More">${ic('more')}</button>
             ${J.host || mine(q) ? `<button class="icon-btn sm" data-jam="remove" data-i="${i}" aria-label="Remove from queue">${ic('x')}</button>` : ''}</div>`;
-        const html = `
-            <header class="jam-head">
-                <div><span class="jam-tag"><i class="jam-live"></i>JAM</span><h3>${esc(J.host ? myName() + '’s Jam' : (J.name || 'Jam'))}</h3></div>
-                <button class="icon-btn" data-jam="close" aria-label="Close">${ic('x')}</button>
-            </header>
-            <div class="jam-people">
-                ${J.members.map((m) => `<button class="jam-person ${J.host && !m.host ? 'can' : ''}" data-jam="person" data-id="${esc(m.id)}" data-name="${esc(m.name)}" title="${esc(m.name)}${m.host ? ' (host)' : ''}">${avatar(m.name, m.host ? 'host' : '')}<small>${esc(m.id === me ? 'You' : m.name)}</small>${m.host ? '<em class="jam-hostlbl">Host</em>' : ''}</button>`).join('')}
-                <button class="jam-person add" data-jam="invite"><i class="jam-av plus">${ic('plus')}</i><small>Invite</small></button>
-            </div>
-            ${J.host ? `<div class="jam-switches">
+        const phone = small(), tab = J.tab || 'queue';
+        const act = J.activeAt || {}, live = (n) => act[n] && Date.now() - act[n] < 8000;
+        const title = esc(J.host ? myName() + '’s Jam' : (J.name || 'Jam'));
+        const people = `<div class="jam-people">
+                ${J.members.map((m) => `<button class="jam-person ${J.host && !m.host ? 'can' : ''} ${live(m.name) ? 'live' : ''}" data-jam="person" data-id="${esc(m.id)}" data-name="${esc(m.name)}" title="${esc(m.name)}${m.host ? ' (host)' : ''}">${avatar(m.name, m.host ? 'host' : '')}<small>${esc(m.id === me ? 'You' : m.name)}</small>${m.host ? '<em class="jam-hostlbl">Host</em>' : ''}</button>`).join('')}
+                ${phone ? '' : `<button class="jam-person add" data-jam="invite"><i class="jam-av plus">${ic('plus')}</i><small>Invite</small></button>`}
+            </div>`;
+        const switches = J.host ? `<div class="jam-switches">
                 <label class="jam-switch"><span><b>Let friends control the music</b><small>Play, pause, skip and pick from the queue</small></span><input type="checkbox" class="switch" id="jamControl" ${J.control ? 'checked' : ''}></label>
                 <label class="jam-switch"><span><b>Suggested songs</b><small>When the queue runs out, Darcam adds similar songs (marked Suggested)</small></span><input type="checkbox" class="switch" id="jamAuto" ${J.autoplay ? 'checked' : ''}></label></div>`
-                : `<p class="jam-note">${J.control ? 'You can play, pause and skip for everyone. Songs you add show your name.' : `Only ${esc(J.hostName || 'the host')} can control the music. You can still add songs.`}</p>`}
-            <div class="jam-sec">Now playing</div>
-            ${nowT ? `<div class="jam-now" data-id="${esc(nowT.id)}">
+            : `<p class="jam-note">${J.control ? `${esc(J.hostName || 'The host')} lets everyone play, pause and skip. Songs you add show your name.` : `Only ${esc(J.hostName || 'the host')} can control the music. You can still add songs.`}</p>`;
+        const nowCard = nowT ? `<div class="jam-now" data-id="${esc(nowT.id)}">
                 <img class="jam-cv lg" src="${esc(nowT.cover || `https://i.ytimg.com/vi/${nowT.id}/mqdefault.jpg`)}" alt="">
                 <span class="jam-tx"><b>${esc(nowT.name)}</b><small>${esc(nowT.artist || '')}</small>${byChip(nowT)}</span>
                 <button class="icon-btn sm jam-now-more" data-jam="more" data-i="-1" aria-label="More">${ic('more')}</button>
                 <div class="jam-prog"><i></i></div><span class="jam-time"></span>
                 ${canControl ? `<span class="jam-ctl"><button class="icon-btn" data-jam="prev" aria-label="Previous">${ic('prev')}</button><button class="icon-btn jam-pp" data-jam="toggle" aria-label="${playing ? 'Pause' : 'Play'}">${ic(playing ? 'pause' : 'play')}</button><button class="icon-btn" data-jam="next" aria-label="Next">${ic('next')}</button></span>` : ''}
-            </div>` : `<p class="jam-note">Nothing playing yet${J.host ? '. Play a song to start.' : '.'}</p>`}
-            <div class="jam-sec">Up next <span>${J.queue.length ? J.queue.length + (J.queue.length === 1 ? ' song' : ' songs') : ''}${J.host && J.queue.length > 1 ? ' · drag ⠿ to reorder' : ''}</span></div>
-            <div class="jam-q">${J.queue.length ? J.queue.map(row).join('') : '<p class="jam-note">The queue is empty. Add a song!</p>'}</div>
-            <div class="jam-foot">
+            </div>` : `<p class="jam-note">Nothing playing yet${J.host ? '. Play a song to start.' : '.'}</p>`;
+        const recent = J.activity && Date.now() - J.activity.at < 60000 ? esc(J.activity.text) : 'React to the song';
+        const reacts = `<div class="jam-react"><span>${recent}</span>${EMOJI.map((e) => `<button data-jam="react" data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
+        const queue = `<div class="jam-sec">Up next <span>${J.queue.length ? J.queue.length + (J.queue.length === 1 ? ' song' : ' songs') : ''}${J.host && J.queue.length > 1 ? ' · drag ⠿ to reorder' : ''}</span></div>
+            <div class="jam-q">${J.queue.length ? J.queue.map(row).join('') : '<p class="jam-note">The queue is empty. Add a song!</p>'}</div>`;
+        // friends who aren't in this Jam yet: one tap to invite
+        const frs = typeof Friends !== 'undefined' && Friends.ready ? (Friends.list || []).filter((f) => !(f.jam && f.jam.room === J.room)).sort((a, b) => b.online - a.online) : [];
+        const inviteBox = frs.length ? `<div class="jam-invbox"><b>Invite friends</b>${frs.slice(0, 3).map((f) => `<div class="jam-fr-row">${Friends.avatar(f, 'sm')}<span><b>${esc(f.name)}</b><small>${f.online ? 'Online' : 'Offline'}</small></span><button class="btn primary sm" data-jam="invf" data-code="${esc(f.code)}">${J.invited && J.invited[f.code] ? 'Invited' : 'Invite'}</button></div>`).join('')}${frs.length > 3 ? `<button class="btn ghost sm" data-jam="invite">More friends and the code</button>` : ''}</div>` : '';
+        const count = (n) => J.queue.filter((q) => q.by === n).length + (nowT && nowT.by === n ? 1 : 0);
+        const peopleList = `<div class="jam-plist">${J.members.map((m) => `<button class="jam-prow ${J.host && !m.host ? 'can' : ''}" data-jam="person" data-id="${esc(m.id)}" data-name="${esc(m.name)}">${avatar(m.name, m.host ? 'host' : '')}<span class="jam-tx"><b>${esc(m.name)}${m.id === me ? ' (you)' : ''}</b><small>${m.host ? 'Host' : count(m.name) ? `Added ${count(m.name)} ${count(m.name) === 1 ? 'song' : 'songs'}` : 'Listening'}</small></span>${J.host && !m.host ? ic('more') : ''}</button>`).join('')}</div>`;
+        const foot = `<div class="jam-foot">
                 <button class="btn primary" data-jam="add">${ic('plus')}<span>Add songs</span></button>
                 <button class="btn ghost danger-t" data-jam="leave">${J.host ? 'End Jam' : 'Leave Jam'}</button>
             </div>`;
+        const html = phone ? `
+            <div class="jam-grab" aria-hidden="true"><i></i></div>
+            <header class="jam-head">
+                <div><span class="jam-tag"><i class="jam-live"></i>JAM</span><h3>${title}</h3></div>
+                <button class="btn primary sm" data-jam="invite">${ic('plus')}<span>Invite</span></button>
+            </header>
+            ${people}
+            <div class="jam-tabs">${[['queue', 'Queue'], ['people', 'People'], ['settings', 'Settings']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-jam="tab" data-tab="${k}">${l}</button>`).join('')}</div>
+            ${tab === 'queue' ? nowCard + reacts + queue : tab === 'people' ? peopleList + inviteBox : switches}
+            ${foot}` : `
+            <header class="jam-head">
+                <div><span class="jam-tag"><i class="jam-live"></i>JAM</span><h3>${title}</h3></div>
+                <button class="icon-btn" data-jam="close" aria-label="Close">${ic('x')}</button>
+            </header>
+            ${people}
+            ${nowCard}
+            ${reacts}
+            ${switches}
+            ${inviteBox}
+            ${queue}
+            ${foot}`;
+        panelEl.classList.toggle('phone', phone);
         if (force || body.dataset.h !== html) {
             const sc = body.scrollTop;
             body.innerHTML = html; body.dataset.h = html; hydrateIcons(body); body.scrollTop = sc;
@@ -1293,6 +1406,14 @@ const Jam = (() => {
         if (e.target.closest('[data-grip]')) return;
         const a = b.dataset.jam;
         if (a === 'close') closePanel();
+        if (a === 'tab') { J.tab = b.dataset.tab; renderPanel(true); return; }
+        if (a === 'react') { react(b.dataset.e); return; }
+        if (a === 'invf') {
+            const f = (Friends.list || []).find((x) => x.code === b.dataset.code); if (!f) return;
+            b.disabled = true; b.textContent = 'Sending…';
+            Friends.inviteToJam(f).then(() => { J.invited = { ...(J.invited || {}), [f.code]: 1 }; renderPanel(true); });
+            return;
+        }
         if (a === 'invite') showInvite();
         if (a === 'leave') { if (J.host) UI.confirmModal('End the Jam?', 'The music stops following you on everyone’s device.', 'End Jam', () => leave()); else leave(); }
         if (a === 'add') { closePanel(); if (UI.closeNP) UI.closeNP(); location.hash = '#/search'; toast('Songs you pick now go into the Jam'); }
@@ -1330,13 +1451,21 @@ const Jam = (() => {
     function showInvite() {
         if (!J) return;
         const link = invite();
+        // friends get a pop-up with a Join button, so they don't need the code or QR
+        const frs = typeof Friends !== 'undefined' && Friends.ready ? (Friends.list || []).slice().sort((a, b) => b.online - a.online) : [];
         const qr = (() => { try { const q = qrcode(0, 'M'); q.addData(link || J.room); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } })();
         UI.modal(`<h3>Invite friends</h3>
-            <p class="muted small">Friends scan this with their camera, open the link, or type the code in Library → Listen together.</p>
+            <p class="muted small">Invite a friend below and they get a pop-up to join. Or they can scan this, open the link, or type the code in Library → Listen together.</p>
             <div class="jam-box"><div class="jam-qr">${qr}</div>
                 <div class="jam-info"><small>Code</small><b class="jam-code">${esc(J.room)}</b>
                 ${link ? `<button class="btn primary sm" data-inv="copy">${ic('link')}<span>Copy link</span></button>${navigator.share ? `<button class="btn ghost sm" data-inv="share">${ic('share')}<span>Share</span></button>` : ''}` : ''}</div></div>
+            ${frs.length ? `<h4 class="jam-fr-h">Your friends</h4><div class="jam-fr">${frs.map((f) => `<div class="jam-fr-row">${Friends.avatar(f, 'sm')}<span><b>${esc(f.name)}</b><small>${f.jam && f.jam.room === J.room ? 'In this Jam' : f.online ? 'Online' : 'Offline'}</small></span>${f.jam && f.jam.room === J.room ? '' : `<button class="btn primary sm" data-invf="${esc(f.code)}">Invite</button>`}</div>`).join('')}</div>` : ''}
             <div class="modal-actions"><button class="btn ghost" data-close>Done</button></div>`, (m) => {
+            m.querySelectorAll('[data-invf]').forEach((b) => (b.onclick = async () => {
+                const f = frs.find((x) => x.code === b.dataset.invf); if (!f) return;
+                b.disabled = true; b.textContent = 'Sending…';
+                await Friends.inviteToJam(f); b.textContent = 'Invited';
+            }));
             const c = m.querySelector('[data-inv="copy"]'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copied', 'success'); } catch (e) {} };
             const s = m.querySelector('[data-inv="share"]'); if (s) s.onclick = () => navigator.share({ title: 'Join my Jam on Darcam', text: 'Listen with me on Darcam. Code: ' + J.room, url: link }).catch(() => {});
         });

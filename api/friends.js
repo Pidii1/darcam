@@ -100,7 +100,7 @@ module.exports = async (req, res) => {
             if (input.findable !== undefined) meU.findable = input.findable !== false;
             meU.seen = now;
             await indexName(code, meU);
-            if (input.now !== undefined) meU.now = input.now ? { ...cleanTrack(input.now), playing: !!input.now.playing, at: now } : null;
+            if (input.now !== undefined) meU.now = input.now ? { ...cleanTrack(input.now), playing: !!input.now.playing, pos: Math.max(0, Math.min(36000, Math.round((+input.now.pos || 0) * 10) / 10)), at: now } : null;
             if (input.jam !== undefined) meU.jam = input.jam ? { room: cleanCode(input.jam.room), host: !!input.jam.host } : null;
             if (meU.now && !meU.now.id) meU.now = null;
             const [, fr, rq, inbox] = await redis([

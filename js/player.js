@@ -17,7 +17,8 @@ const Player = (() => {
 
     const current = () => P.queue[P.index] || null;
     // the song's own speed × the speed from Sound settings (Slowed, Sped up, Nightcore…)
-    const eff = () => Math.max(0.25, Math.min(2, (P.rate || 1) * ((window.Sound && Sound.speed()) || 1)));
+    let jamR = null;   // in a friend's Jam: play at the host's real speed, whatever this device's own settings
+    const eff = () => Math.max(0.25, Math.min(2, jamR != null ? jamR : (P.rate || 1) * ((window.Sound && Sound.speed()) || 1)));
 
     // ---------- engine ----------
     function boot() {
@@ -504,6 +505,7 @@ const Player = (() => {
     const RATE_KEY = 'dc_rate';
     function rateFor(t) { const m = LS.get(RATE_KEY, {}); const r = t && m[t.youtube_id || t.id]; return r || 1; }
     function applyRate() { syncTime(); try { if (yt) yt.setPlaybackRate(eff()); } catch (e) {} lastAt = performance.now(); Bus.emit('rate', P); }
+    function setJamRate(r) { if (r === jamR) return; jamR = r; applyRate(); }
     function setRate(r) {
         r = Math.max(0.5, Math.min(2, Math.round(r * 100) / 100));
         syncTime();
@@ -634,7 +636,7 @@ const Player = (() => {
     return {
         state: P, current, time, boot, useVideoVersion,
         play, pause, toggle, seek, next, prev,
-        playList, playNext, addToQueue, jump, removeAt, clearUpcoming, move, setRate, applyRate, effRate: eff,
+        playList, playNext, addToQueue, jump, removeAt, clearUpcoming, move, setRate, setJamRate, applyRate, effRate: eff,
         toggleShuffle, playSmart, resolvePending, cycleRepeat, setVolume, toggleMute,
         get engine() { return yt; },
     };
