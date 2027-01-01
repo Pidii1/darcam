@@ -2,7 +2,7 @@
    car mode, Bahasa Melayu, story pictures, and playlist clean-up (duplicates, merge, smart playlists). */
 'use strict';
 
-const APP_VERSION = '3.8.2';
+const APP_VERSION = '3.8.4';
 const isCap = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const capPlugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DarcamIsland) || null;
 async function getText(url) {
@@ -343,6 +343,12 @@ const I18n = (() => {
         'Your Darcam website': 'Website Darcam anda', 'Your name': 'Nama anda', 'Friends see it in a Jam': 'Kawan nampak nama ini dalam Jam', 'Keyboard shortcuts': 'Pintasan papan kekunci',
         'Your data': 'Data anda', 'Backup library': 'Sandarkan pustaka', 'Restore backup': 'Pulihkan sandaran', 'Clear search history': 'Kosongkan sejarah carian', 'Clear cache': 'Kosongkan cache',
         'Install Darcam': 'Pasang Darcam', 'App': 'App', 'Install': 'Pasang', 'Advanced': 'Lanjutan', 'Test search engine': 'Uji enjin carian',
+        'Search for a song and press play. No ads, and no sign-in needed. Sign in only if you want your playlists on all your devices.': 'Cari lagu dan tekan main. Tiada iklan, tak perlu log masuk. Log masuk hanya kalau mahu playlist anda di semua peranti.',
+        'Your account': 'Akaun anda', 'Sync your library': 'Segerakkan pustaka', 'Sign in': 'Log masuk', 'Sign out': 'Log keluar', 'Sync now': 'Segerak sekarang', 'Library sync': 'Segerak pustaka',
+        'Sign out everywhere': 'Log keluar di semua peranti', 'Delete account': 'Padam akaun', 'Change password': 'Tukar kata laluan', 'Add a password': 'Tambah kata laluan',
+        'Sign in and your playlists, likes, history and settings are the same on all your devices. No more backups.': 'Log masuk dan playlist, lagu disukai, sejarah dan tetapan anda sama di semua peranti. Tak perlu backup lagi.',
+        'Without an account your playlists, likes and history stay on this device. Sign in above to sync them, or make a backup file.': 'Tanpa akaun, playlist, lagu disukai dan sejarah kekal di peranti ini. Log masuk di atas untuk segerak, atau buat fail backup.',
+        'Your library syncs with your account. A backup file is still here if you want one.': 'Pustaka anda disegerakkan dengan akaun. Fail backup masih ada kalau perlu.',
         'Darcam has no accounts. Your playlists, likes and history stay on this device only. Make a backup to move them to another device.': 'Darcam tiada akaun. Playlist, lagu disukai dan sejarah anda kekal dalam peranti ini sahaja. Buat sandaran untuk pindah ke peranti lain.',
         // tidy / smart
         'Duplicates found': 'Lagu berganda dijumpai', 'No duplicates in this playlist': 'Tiada lagu berganda dalam playlist ini', 'Pick the ones to join into one': 'Pilih playlist untuk digabungkan',
@@ -378,7 +384,7 @@ const I18n = (() => {
     };
     const PAT = [
         [/^([\d,.]+) songs?$/, '$1 lagu'], [/^Playlist · ([\d,.]+) songs?$/, 'Playlist · $1 lagu'], [/^([\d,.]+) followers$/, '$1 pengikut'], [/^([\d,.]+) min$/, '$1 min'],
-        [/^Added to (.+)$/, 'Ditambah ke $1'], [/^Version (\S+) · no account, no ads$/, 'Versi $1 · tiada akaun, tiada iklan'], [/^Folder · (\d+) playlists?$/, 'Folder · $1 playlist'],
+        [/^Added to (.+)$/, 'Ditambah ke $1'], [/^Version (\S+) · free, no ads$/, 'Versi $1 · percuma, tiada iklan'], [/^Folder · (\d+) playlists?$/, 'Folder · $1 playlist'],
         [/^New from (.+)$/, 'Baru dari $1'], [/^Darcam (\S+) is here$/, 'Darcam $1 sudah ada'], [/^You have (.+)$/, 'Anda ada $1'], [/^Playback speed: (.+)$/, 'Kelajuan main: $1'],
         [/^Sleep timer: (.+)$/, 'Pemasa tidur: $1'], [/^Right now: (\d+) songs?$/, 'Sekarang: $1 lagu'], [/^([\d.]+) s later$/, '$1 s lambat'], [/^([\d.]+) s later \(default\)$/, '$1 s lambat (asal)'],
         [/^(\d+) s \(default\)$/, '$1 s (asal)'], [/^Remove (\d+) extra cop(y|ies)$/, 'Buang $1 salinan lebih'], [/^(\d+) copies$/, '$1 salinan'],

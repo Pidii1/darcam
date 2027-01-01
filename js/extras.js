@@ -1274,7 +1274,7 @@ const Jam = (() => {
         if (small()) {
             // phone: the Jam sits as a bar above the player; tap it or pull it up to open
             const bar = document.getElementById('bar'), r = bar && bar.getBoundingClientRect();
-            chip.style.bottom = r && r.height ? Math.max(8, innerHeight - r.top + 6) + 'px' : '';
+            chip.style.bottom = r && r.height && bar.dataset.empty !== '1' ? Math.max(8, innerHeight - r.top + 6) + 'px' : 'calc(var(--tabs, 64px) + var(--sab, 0px) + 12px)';
             chip.innerHTML = `<i class="jam-grab-l"></i><span class="jam-pk-t"><b>${esc(J.host ? myName() + '’s Jam' : (J.name || 'Jam'))}</b><small><i class="jam-live"></i>${J.members.length} ${J.members.length === 1 ? 'person' : 'people'} · tap to open</small></span><span class="jam-avs">${avs}</span>${more}`;
         } else { chip.style.bottom = ''; chip.innerHTML = `<i class="jam-live"></i><span>Jam</span><span class="jam-avs">${avs}</span>${more}`; }
     }
@@ -1456,7 +1456,7 @@ const Jam = (() => {
         }
         if (a === 'invite') showInvite();
         if (a === 'leave') { if (J.host) UI.confirmModal('End the Jam?', 'The music stops following you on everyone’s device.', 'End Jam', () => leave()); else leave(); }
-        if (a === 'add') { closePanel(); if (UI.closeNP) UI.closeNP(); location.hash = '#/search'; toast('Songs you pick now go into the Jam'); }
+        if (a === 'add') { closePanel(); if (UI.leaveNP) UI.leaveNP('#/search'); else location.hash = '#/search'; toast('Songs you pick now go into the Jam'); }
         if (a === 'toggle') Player.toggle();
         if (a === 'next') Player.next();
         if (a === 'prev') Player.prev();

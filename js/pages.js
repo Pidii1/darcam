@@ -57,7 +57,7 @@ const Pages = (() => {
                 <section class="sec smix" id="secSongMix"><div class="sec-head"><h2>Song mixes</h2></div>${UI.skeletonList(4)}</section>
                 ${recent.length ? UI.section('Recently played', UI.tileRow(recent.slice(0, 16), { type: 'recent', name: 'Recently played' })) : ''}
                 ${quick.length ? ''
-                    : `<div class="welcome glass-soft"><div class="welcome-mark">${LOGO_SVG}</div><div><h3>Welcome to Darcam</h3><p>No account, no login. Search for a song, press play, and all your playlists stay on this device.</p><a class="btn primary" href="#/search">${ic('search')}<span>Search songs</span></a></div></div>`}
+                    : `<div class="welcome glass-soft"><div class="welcome-mark">${LOGO_SVG}</div><div><h3>Welcome to Darcam</h3><p>Search for a song and press play. No ads, and no sign-in needed. Sign in only if you want your playlists on all your devices.</p><a class="btn primary" href="#/search">${ic('search')}<span>Search songs</span></a></div></div>`}
                 <div id="secMix">${Object.keys(Stats.data.days).length || Store.liked().length ? UI.section('Mixed for you', UI.skeletonRow(6)) : ''}</div>
                 <section class="sec" id="secTop"><div class="sec-head"><h2>Top 10 Malaysia</h2></div><div class="top10">${UI.skeletonList(10)}</div></section>
                 <div id="secForYou"></div>
@@ -1043,7 +1043,7 @@ const Pages = (() => {
                     <div class="set-row"><span><b>Install Darcam</b><small>Open it from your home screen like a normal app</small></span><button class="btn primary sm" data-sact="install">Install</button></div>
                 </section>`;
             })()}
-            <footer class="about"><span class="about-mark">${LOGO_SVG}</span><div><b>darcam</b><small>Version ${APP_VERSION} · no account, no ads</small></div></footer>
+            <footer class="about"><span class="about-mark">${LOGO_SVG}</span><div><b>darcam</b><small>Version ${APP_VERSION} · free, no ads</small></div></footer>
         </div>`);
         const v = view();
         const siteIn = v.querySelector('#siteIn'), nameIn = v.querySelector('#nameIn');

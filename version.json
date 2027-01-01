@@ -1,15 +1,15 @@
 {
-  "version": "3.8.2",
+  "version": "3.8.4",
   "notes": [
+    "Phone: the Jam bar no longer covers the player when it's open, and sits in the right place when nothing is playing",
+    "Home and About no longer say Darcam has no accounts",
+    "Phone: tap anywhere on the song bar to open the player (swiping up still works)",
+    "Phone: Sound, Go to artist and Add songs from the player's ⋯ menu now open their page",
     "Continue with Google looks like the other buttons and now works: it opens Google's sign-in page and comes back to Darcam",
     "Ambient mode: the covers now move like a real cover flow. Drag or press next, and the song's cover slides to the side while the next one comes into the middle",
-    "Fixed: songs with lyrics that have no timing showed no lyrics at all",
-    "Accounts: sign in with Google or with an email and password (Settings → You & friends → Your account)",
-    "Your playlists, likes, history and settings sync to every device you sign in on. No more backup files",
-    "Changes on two devices at once are joined together, and songs or playlists you remove stay removed everywhere",
-    "The Relax screen is now Ambient mode: leave the device alone with music on and Ambient mode opens by itself. Choose after how many minutes in Settings → Appearance"
+    "Fixed: songs with lyrics that have no timing showed no lyrics at all"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.8.2/Darcam-3_8_2.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.8.4/Darcam-3_8_4.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }

@@ -159,14 +159,14 @@ const UI = (() => {
             { icon: 'queue', label: 'Add to queue', run: () => Player.addToQueue(t) },
             { icon: 'plus', label: 'Add to playlist', run: () => addToPlaylistModal(t) },
             { icon: liked ? 'heartFill' : 'heart', label: liked ? 'Remove from Liked Songs' : 'Save to Liked Songs', run: () => toggleLike(t) },
-            T.artistId(t) ? { icon: 'user', label: 'Go to artist', run: () => { closeNP(); location.hash = '#/artist/' + T.artistId(t); } } : null,
+            T.artistId(t) ? { icon: 'user', label: 'Go to artist', run: () => leaveNP('#/artist/' + T.artistId(t)) } : null,
             { icon: 'radio', label: 'Start song radio', run: () => startRadio(t) },
             { icon: 'share', label: 'Share song link', run: () => ShareLink.song(t) },
             ctx.np ? { icon: 'users', label: Jam.active ? 'Jam' : 'Listen together (Jam)', run: () => Jam.menu() } : null,
             ctx.np ? { icon: 'clock', label: 'Playback speed: ' + Speed.label(), run: () => Speed.open() } : null,
             ctx.np ? { icon: 'expand', label: 'Full screen lyrics', run: () => Karaoke.open() } : null,
             ctx.np ? { icon: 'sparkle', label: 'Ambient mode', run: () => Ambient.open() } : null,
-            ctx.np ? { icon: 'volume', label: 'Sound', run: () => { closeNP(); location.hash = '#/sound'; } } : null,
+            ctx.np ? { icon: 'volume', label: 'Sound', run: () => leaveNP('#/sound') } : null,
             ctx.np ? { icon: 'moon', label: Sleep.status().on ? 'Sleep timer: ' + Sleep.label() : 'Sleep timer', run: () => setTimeout(() => Sleep.menu(anchor), 0) } : null,
             ctx.np ? { icon: 'share', label: 'Share lyrics as a picture', run: () => Lyrics.startShare() } : null,
             ctx.np ? { icon: 'image', label: 'Share as a picture (Story)', run: () => StoryCard.shareNow(t) } : null,
@@ -363,6 +363,16 @@ const UI = (() => {
         document.body.classList.add('np-open');
         if (mobile() && !history.state?.np) history.pushState({ np: 1 }, '');
         setTimeout(() => { placeEngine(); if (npMode === 'lyrics') Lyrics.tick(true); }, 420);
+    }
+    // close Now Playing, then open a page. On phones closing it steps back in the browser history,
+    // so the page is opened after that step, or the step back would undo it
+    function leaveNP(hash) {
+        if (npOpen && history.state && history.state.np) {
+            const on = () => { removeEventListener('popstate', on); clearTimeout(tm); setTimeout(() => { location.hash = hash; }, 0); };
+            const tm = setTimeout(on, 600);
+            addEventListener('popstate', on);
+            closeNP();
+        } else { closeNP(); location.hash = hash; }
     }
     function closeNP(fromPop) {
         if (!npOpen) return;
@@ -639,9 +649,9 @@ const UI = (() => {
                 ]) : newPlaylist()),
                 'import-playlist': () => Importer.openModal(),
                 back: () => history.back(), forward: () => history.forward(),
-                'np-artist': () => { const id = T.artistId(Player.current()); if (id) { closeNP(); location.hash = '#/artist/' + id; } },
+                'np-artist': () => { const id = T.artistId(Player.current()); if (id) leaveNP('#/artist/' + id); },
                 'np-more': () => trackMenu(a, Player.current(), { np: true }),
-                sound: () => { if (npOpen) closeNP(); location.hash = '#/sound'; },
+                sound: () => leaveNP('#/sound'),
             };
             if (map[act]) { e.preventDefault(); map[act](); }
         });
@@ -662,6 +672,11 @@ const UI = (() => {
         $('.np-head').addEventListener('touchend', (e) => { if (sy != null && e.changedTouches[0].clientY - sy > 70) closeNP(); sy = null; });
         // mini player: swipe up opens player
         let by = null;
+        $('#bar').addEventListener('click', (e) => {
+            if (!mobile() || npOpen || !Player.current() || e.defaultPrevented) return;
+            if (e.target.closest('button, a, input, select, [data-range], .range, [data-action]')) return;
+            openNP();
+        });
         $('#bar').addEventListener('touchstart', (e) => { by = e.touches[0].clientY; }, { passive: true });
         $('#bar').addEventListener('touchend', (e) => { if (by != null && by - e.changedTouches[0].clientY > 40) openNP(); by = null; });
 
@@ -703,7 +718,7 @@ const UI = (() => {
     return {
         bind, regList, imgFail, trackList, trackRow, tileRow, tile, artistTile, playlistTile, localPlaylistCover, section, art,
         skeletonRow, skeletonList, toast, openMenu, closeMenu, trackMenu, modal, promptModal, confirmModal, newPlaylist,
-        addToPlaylistModal, toggleLike, openNP, closeNP, renderSideLibrary, startRadio, toggleQueue,
+        addToPlaylistModal, toggleLike, openNP, closeNP, leaveNP, renderSideLibrary, startRadio, toggleQueue,
         toggleLyrics() { npOpen && npMode === 'lyrics' ? closeNP() : openNP('lyrics'); },
         get npOpen() { return npOpen; }, get npMode() { return npMode; }, mobile,
     };

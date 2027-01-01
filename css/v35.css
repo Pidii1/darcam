@@ -598,7 +598,7 @@ body > .jam-float { position: fixed; z-index: 9400; }
 .jam-sheet.phone .jam-head .btn { flex-shrink: 0; }
 /* the Jam bar above the player on phones (instead of the chip at the top) */
 .jam-chip.peek { top: auto; left: 10px; right: 10px; transform: none; height: 58px; padding: 6px 12px 6px 14px; border-radius: 18px 18px 14px 14px; justify-content: flex-start; gap: 10px;
-  background: linear-gradient(135deg, rgba(60,14,32,.97), rgba(36,10,22,.97)); border: 1px solid rgba(255,90,162,.28); box-shadow: 0 -8px 26px rgba(0,0,0,.45); touch-action: none; }
+  background: linear-gradient(135deg, #3c0e20, #240a16); border: 1px solid rgba(255,90,162,.28); box-shadow: 0 -8px 26px rgba(0,0,0,.45); touch-action: none; }
 .jam-chip.peek .jam-grab-l { position: absolute; top: 5px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 2px; background: rgba(255,255,255,.25); }
 .jam-pk-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
 .jam-pk-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -629,3 +629,4 @@ body > .jam-float { position: fixed; z-index: 9400; }
 /* 3.8.0: cover flow placed from code, so every cover slides between places */
 .amb .amb-fc { display: block !important; will-change: transform; transition: transform .6s cubic-bezier(.22,.8,.24,1), opacity .45s, filter .45s; }
 .amb .amb-fc[data-out] { pointer-events: none; }
+body.np-open .jam-chip.peek { opacity: 0; pointer-events: none; }
