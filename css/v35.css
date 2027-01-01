@@ -630,3 +630,39 @@ body > .jam-float { position: fixed; z-index: 9400; }
 .amb .amb-fc { display: block !important; will-change: transform; transition: transform .6s cubic-bezier(.22,.8,.24,1), opacity .45s, filter .45s; }
 .amb .amb-fc[data-out] { pointer-events: none; }
 body.np-open .jam-chip.peek { opacity: 0; pointer-events: none; }
+
+/* 3.8.5 Ambient on phones */
+@media (max-aspect-ratio: 1/1), (max-width: 760px) {
+  .amb-fc { --s: min(62vw, 30vh); top: calc(var(--s) / -2 - 10vh); border-radius: 18px; }
+  .amb.stage:not(.relax) .amb-clock { padding: 0 64px; font-size: clamp(56px, min(22vw, 13vh), 120px); }
+  .amb.stage .amb-ctl { gap: 14px; }
+  /* lyrics: their own band between the covers and the song title */
+  .amb-lyr { left: 24px !important; right: 24px !important; width: auto !important; top: auto !important; transform: none !important; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 212px) !important; align-items: center; text-align: center; gap: 6px; }
+  .amb-lyr p { font-size: 22px !important; line-height: 1.25; }
+  .amb-lyr p.n1 { font-size: 17px !important; }
+  .amb-fc { -webkit-box-reflect: none; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+  .amb-fc { --s: min(56vw, 26vh); top: calc(var(--s) / -2 - 12vh); }
+  .amb-lyr p.n1 { display: none; }
+  .amb-lyr p { font-size: 19px !important; }
+}
+/* phone on its side: covers on the left, clock, song and buttons on the right */
+@media (orientation: landscape) and (max-height: 520px) {
+  .amb-left { display: none !important; }
+  .amb-lyr { left: 50% !important; right: 3% !important; width: auto !important; transform: none !important; top: calc(max(14px, env(safe-area-inset-top)) + 24px + 20vh) !important; bottom: auto !important; align-items: center; text-align: center; }
+  .amb-lyr p:not(.on) { display: none !important; }
+  .amb-lyr p.on { font-size: 17px !important; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .amb-flow { left: 24%; }
+  .amb-fc { --s: min(54vh, 21vw); top: calc(var(--s) / -2); -webkit-box-reflect: none; }
+  .amb.stage:not(.relax) .amb-date { left: 50%; right: 3%; top: max(14px, env(safe-area-inset-top)); font-size: 12px; }
+  .amb.stage:not(.relax) .amb-clock { left: 50%; right: 3%; top: calc(max(14px, env(safe-area-inset-top)) + 14px); padding: 0; font-size: min(19vh, 8.5vw); }
+  .amb.stage:not(.relax) .amb-meta { left: 50%; right: 3%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 118px); }
+  .amb.stage:not(.relax) .amb-meta b { padding: 0 8px; font-size: 20px; }
+  .amb.stage:not(.relax) .amb-meta span { margin-top: 2px; }
+  .amb-arcwrap { left: 75%; width: 44vw; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px); }
+  .amb.stage .amb-ctl { left: 75%; bottom: max(14px, env(safe-area-inset-bottom)); gap: 10px; }
+  .amb.stage .amb-ctl .amb-btn { width: 44px; height: 44px; }
+  .amb.stage .amb-ctl .amb-btn.big { width: 58px; height: 58px; }
+  .amb-ui > .amb-x { top: 10px; right: 10px; width: 40px; height: 40px; }
+}

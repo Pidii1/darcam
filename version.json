@@ -1,15 +1,15 @@
 {
-  "version": "3.8.4",
+  "version": "3.8.6",
   "notes": [
+    "Ambient mode on phones: bigger covers, lyrics in their own space under the covers, a clock that fits small screens, and a side-by-side layout when the phone is turned sideways",
     "Phone: the Jam bar no longer covers the player when it's open, and sits in the right place when nothing is playing",
     "Home and About no longer say Darcam has no accounts",
     "Phone: tap anywhere on the song bar to open the player (swiping up still works)",
     "Phone: Sound, Go to artist and Add songs from the player's ⋯ menu now open their page",
     "Continue with Google looks like the other buttons and now works: it opens Google's sign-in page and comes back to Darcam",
-    "Ambient mode: the covers now move like a real cover flow. Drag or press next, and the song's cover slides to the side while the next one comes into the middle",
-    "Fixed: songs with lyrics that have no timing showed no lyrics at all"
+    "Ambient mode: the covers now move like a real cover flow. Drag or press next, and the song's cover slides to the side while the next one comes into the middle"
   ],
-  "android": "https://github.com/Pidii1/darcam/releases/download/v3.8.4/Darcam-3_8_4.apk",
+  "android": "https://github.com/Pidii1/darcam/releases/download/v3.8.6/Darcam-3_8_6.apk",
   "windows": "https://github.com/Pidii1/darcam/releases/latest/download/Darcam-Setup.msi",
   "size": ""
 }
