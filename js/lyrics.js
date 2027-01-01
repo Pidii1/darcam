@@ -320,11 +320,11 @@ const Lyrics = (() => {
         } else {
             const lines = r.text.split(/\r?\n/);
             let k = 0;
-            const html = lines.map((l) => {
+            const html = lines.map((l, li) => {
                 if (!l.trim()) return '<div class="ly-gap"></div>';
                 const tr = S.translate && S.tr ? S.tr[k] : '', rm = S.romanize && S.rm ? S.rm[k] : '';
                 k++;
-                return `<div class="ly-line plain" data-p="${i}"><span class="ly-text">${esc(rm || l)}</span>${tr ? `<span class="ly-sub">${esc(tr)}</span>` : ''}</div>`;
+                return `<div class="ly-line plain" data-p="${li}"><span class="ly-text">${esc(rm || l)}</span>${tr ? `<span class="ly-sub">${esc(tr)}</span>` : ''}</div>`;
             }).join('');
             S.items = [];
             S.el.innerHTML = `<div class="${sizeClass()} is-plain">${header(r)}<div class="ly-scroll" tabindex="0"><div class="ly-pad top sm"></div>${html}${src}<div class="ly-pad sm"></div></div></div>`;

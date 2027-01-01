@@ -592,7 +592,22 @@ const Ambient = (() => {
         i.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, px = []; for (let k = 0; k < d.length; k += 4) { const r = d[k], g = d[k + 1], b = d[k + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); px.push([r, g, b, mx ? (mx - mn) / mx * mx : 0]); } px.sort((a, b) => b[3] - a[3]); const h = (p, f = 1) => `rgb(${Math.round(p[0] * f)},${Math.round(p[1] * f)},${Math.round(p[2] * f)})`; cols = [h(px[0]), h(px[Math.floor(px.length * 0.15)]), h(px[0], 0.25)]; if (el) { el.style.setProperty('--c1', cols[0]); el.style.setProperty('--c2', cols[1]); } } catch (e) {} };
         i.src = src;
     }
-    const card = (t, k) => { const src = T.coverLg(t) || T.cover(t); return `<div class="amb-fc ${k === 0 ? 'amb-art cur' : ''} ${yt(src) ? 'yt' : ''}" data-k="${k}" style="--k:${k};background-image:url('${esc(src)}')"></div>`; };
+    // the covers in a 3D row ("cover flow"): each cover is placed by its distance from the middle,
+    // so when the song changes the old cover slides to the side and the next one into the middle
+    const SLOT = [[0, 0, 0, 1, 1], [.74, -120, 48, .86, .78], [1.0, -220, 52, .8, .62], [1.2, -300, 55, .76, .5], [1.4, -380, 58, .7, .4]];
+    function slotAt(p) {
+        const a = Math.min(4, Math.abs(p)), i = Math.floor(a), f = a - i, A = SLOT[i], B = SLOT[Math.min(4, i + 1)], m = (j) => A[j] + (B[j] - A[j]) * f, sg = p < 0 ? -1 : 1;
+        return { x: sg * m(0), z: m(1), r: -sg * m(2), sc: m(3), br: m(4) };
+    }
+    const maxSide = () => (innerWidth <= 820 ? 1 : innerWidth < 1800 ? 2 : 3);
+    function place(c, p) {
+        const s = c.offsetWidth || 200, q = slotAt(p), a = Math.abs(p);
+        c.style.transform = `translateX(${(q.x * s).toFixed(1)}px) translateZ(${q.z.toFixed(0)}px) rotateY(${q.r.toFixed(1)}deg) scale(${q.sc.toFixed(3)})`;
+        c.style.zIndex = String(10 - Math.round(a));
+        c.style.filter = a < 0.05 ? '' : `brightness(${q.br.toFixed(2)})`;
+        c.style.opacity = a <= maxSide() + 0.3 ? '1' : '0';
+    }
+    const card = (t, k, key) => { const src = T.coverLg(t) || T.cover(t); const d = document.createElement('div'); d.className = `amb-fc${yt(src) ? ' yt' : ''}`; d.dataset.k = k; d.dataset.key = key; d.style.backgroundImage = `url('${src.replace(/'/g, '%27')}')`; return d; };
     function open(opts = {}) {
         const t = Player.current();
         if (!t) { Bus.emit('toast', { msg: 'Play a song first' }); return; }
@@ -611,14 +626,16 @@ const Ambient = (() => {
         el.addEventListener('click', (e) => {
             const b = e.target.closest('[data-a]'); wake();
             if (swiped) { swiped = false; return; }
-            const c = e.target.closest('.amb-fc[data-k]'); if (c && !b) { const k = +c.dataset.k; if (k > 0) for (let n = 0; n < k; n++) Player.next(); else if (k < 0) Player.prev(); return; }
+            const c = e.target.closest('.amb-fc[data-k]'); if (c && !b) { const k = +c.dataset.k; if (k) step(k); return; }
             if (!b) return; const a = b.dataset.a;
             if (a === 'close') close(); else if (a === 'toggle') Player.toggle(); else if (a === 'next') Player.next(); else if (a === 'prev') Player.prev();
             else if (a === 'shuffle') { try { Player.toggleShuffle ? Player.toggleShuffle() : document.querySelector('[data-action="shuffle"]').click(); } catch (er) {} }
             else if (a === 'like') { const cur = Player.current(); if (cur) { Store.toggleLike(cur); paintLike(); } }
         });
         el.addEventListener('pointermove', wake);
-        // drag the covers sideways to change song: left for the next one, right for the one before
+        el._rs = () => el && el.querySelectorAll('.amb-fc:not([data-out])').forEach((c) => place(c, +c.dataset.k)); addEventListener('resize', el._rs);
+        // drag the covers sideways: they follow your finger, and when you let go the next (or previous)
+        // cover slides into the middle. Left for the next song, right for the one before.
         const flow = el.querySelector('.amb-flow');
         let x0 = null, dx = 0, pid = null;
         flow.addEventListener('pointerdown', (e) => { if (!e.target.closest('.amb-fc') || e.button > 0) return; x0 = e.clientX; dx = 0; pid = e.pointerId; });
@@ -626,20 +643,24 @@ const Ambient = (() => {
             if (x0 == null || e.pointerId !== pid) return;
             dx = e.clientX - x0;
             if (!flow.classList.contains('drag') && Math.abs(dx) > 8) { flow.classList.add('drag'); try { flow.setPointerCapture(pid); } catch (er) {} }
-            if (flow.classList.contains('drag')) { flow.style.transition = 'none'; flow.style.transform = `translateX(${(dx * 0.8).toFixed(1)}px)`; }
+            if (!flow.classList.contains('drag')) return;
+            const cur = flow.querySelector('.amb-fc.cur'), unit = (cur ? cur.offsetWidth : 200) * 0.74;
+            const P = Player.state, i = P.index || 0, n = (P.queue || []).length;
+            let f = dx / unit;
+            if ((f < 0 && i >= n - 1) || (f > 0 && i <= 0)) f *= 0.25;          // nothing there: it only gives a little
+            f = Math.max(-1.3, Math.min(1.3, f));
+            flow.querySelectorAll('.amb-fc').forEach((c) => place(c, +c.dataset.k + f));
         });
         const endSwipe = (e) => {
             if (x0 == null || (e && e.pointerId !== pid)) return;
             const was = flow.classList.contains('drag'); x0 = null; flow.classList.remove('drag');
             if (!was) return;
             swiped = true; setTimeout(() => (swiped = false), 60);
-            const card = flow.querySelector('.amb-fc.cur'), w = card ? card.offsetWidth * 0.74 : 200;
-            const P = Player.state, hasNext = P.index < (P.queue || []).length - 1;
-            flow.style.transition = 'transform .32s cubic-bezier(.2,.8,.2,1)';
-            if (dx < -60 && hasNext) { flow.style.transform = `translateX(${-w}px)`; flow.dataset.going = '1'; setTimeout(() => Player.next(), 200); }
-            else if (dx > 60) { flow.style.transform = `translateX(${w}px)`; flow.dataset.going = '1'; setTimeout(() => Player.prev(), 200); }
-            else flow.style.transform = '';
-            setTimeout(() => { if (flow.dataset.going) { delete flow.dataset.going; flow.style.transition = 'transform .3s'; flow.style.transform = ''; } }, 1500);
+            const cur = flow.querySelector('.amb-fc.cur'), unit = (cur ? cur.offsetWidth : 200) * 0.74, f = dx / unit;
+            const P = Player.state, i = P.index || 0, n = (P.queue || []).length;
+            if (f < -0.3 && i < n - 1) step(1);
+            else if (f > 0.3 && i > 0) step(-1);
+            else flow.querySelectorAll('.amb-fc').forEach((c) => place(c, +c.dataset.k));   // back where it was
         };
         el.addEventListener('pointerup', endSwipe); el.addEventListener('pointercancel', endSwipe);
         if (!opts.auto) { try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {} }
@@ -648,12 +669,23 @@ const Ambient = (() => {
         blobs = Array.from({ length: 5 }, (_, i) => ({ a: Math.random() * 6.3, s: 0.05 + Math.random() * 0.08, r: 0.35 + Math.random() * 0.3, c: i % 3, o: Math.random() * 6.3 }));
         lastKey = ''; lastQ = ''; lastLy = ''; arcLen = 0; wake(); paintLike(); raf = requestAnimationFrame(frame);
     }
+    // move by k songs: the covers slide now, the song follows
+    function step(k) {
+        if (!el) return;
+        const flow = el.querySelector('.amb-flow');
+        flow.querySelectorAll('.amb-fc').forEach((c) => { const nk = +c.dataset.k - k; c.dataset.k = nk; c.classList.toggle('cur', nk === 0); c.classList.toggle('amb-art', nk === 0); place(c, nk); });
+        const guest = typeof Jam !== 'undefined' && Jam.active && !Jam.host;
+        if (k > 0) { if (k === 1 || guest) Player.next(); else Player.jump(Player.state.index + k); }
+        else if (guest) Player.prev();
+        else Player.jump(Player.state.index + k);
+    }
     function paintLike() { if (!el) return; const t = Player.current(), b = el.querySelector('[data-a="like"]'); if (!b || !t) return; const on = Store.isLiked(t.id); b.innerHTML = ic(on ? 'heartFill' : 'heart'); b.classList.toggle('on', on); }
     function wake() { idle = performance.now(); if (el) el.classList.remove('calm'); }
     function onFs() { if (!document.fullscreenElement && el && !el.classList.contains('auto')) close(); }
     function onKey(e) { if (!el) return; if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === ' ') { e.preventDefault(); Player.toggle(); wake(); } else if (e.key === 'ArrowRight') { Player.next(); wake(); } else if (e.key === 'ArrowLeft') { Player.prev(); wake(); } }
     function close() {
         cancelAnimationFrame(raf);
+        if (el && el._rs) removeEventListener('resize', el._rs);
         document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('keydown', onKey, true);
         try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
         vTok++; try { const yb = el && el.querySelector('.amb-vid'); if (yb && yb._yp) yb._yp.destroy(); } catch (e) {}
@@ -697,13 +729,21 @@ const Ambient = (() => {
         const P = Player.state, q = P.queue || [], i = P.index || 0;
         const key = t.id + '|' + i + '|' + q.length + '|' + (q[i + 1] && q[i + 1].id);
         if (key === lastQ) return; lastQ = key;
-        // the row of covers: three before, the song, three after
-        const flow = el.querySelector('.amb-flow'); let h = '';
-        for (let k = -3; k <= 3; k++) { const s = k === 0 ? t : q[i + k]; if (s) h += card(s, k); }
-        const going = flow.dataset.going; delete flow.dataset.going;
-        flow.innerHTML = going ? h.replace(/class="amb-fc /g, 'class="amb-fc in ') : h;
-        if (going || flow.style.transform) { flow.style.transition = 'none'; flow.style.transform = ''; }
-        requestAnimationFrame(() => flow.querySelectorAll('.amb-fc').forEach((c) => c.classList.add('in')));
+        // the row of covers: the covers already there slide to their new places, new ones come in from the side
+        const flow = el.querySelector('.amb-flow');
+        const want = new Map();
+        for (let k = -3; k <= 3; k++) { const s = k === 0 ? t : q[i + k]; if (s) want.set((i + k) + '|' + s.id, { k, s }); }
+        flow.querySelectorAll('.amb-fc').forEach((c) => {
+            const w = want.get(c.dataset.key);
+            if (w) { want.delete(c.dataset.key); c.dataset.k = w.k; }
+            else if (!c.dataset.out) { c.dataset.out = '1'; const ok = +c.dataset.k; place(c, ok < 0 ? -4 : 4); c.style.opacity = '0'; setTimeout(() => c.remove(), 750); }
+        });
+        want.forEach(({ k, s }, key) => {
+            const c = card(s, k, key); flow.appendChild(c);
+            c.style.transition = 'none'; place(c, k < 0 ? k - 1.5 : k + 1.5); c.style.opacity = '0';
+            void c.offsetWidth; c.style.transition = '';
+        });
+        requestAnimationFrame(() => flow.querySelectorAll('.amb-fc:not([data-out])').forEach((c) => { const k = +c.dataset.k; c.classList.toggle('cur', k === 0); c.classList.toggle('amb-art', k === 0); place(c, k); }));
         // up next
         const nx = q.slice(i + 1, i + 5), rest = q.slice(i + 1);
         const mins = Math.round(rest.reduce((a, s) => a + (s.duration_ms || 0), 0) / 60000);

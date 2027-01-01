@@ -626,3 +626,6 @@ body > .jam-float { position: fixed; z-index: 9400; }
 .acct-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .linkish { border: 0; background: none; color: #ff8db3; font: inherit; font-size: 13px; font-weight: 650; padding: 4px 0; cursor: pointer; }
 .linkish:hover { text-decoration: underline; }
+/* 3.8.0: cover flow placed from code, so every cover slides between places */
+.amb .amb-fc { display: block !important; will-change: transform; transition: transform .6s cubic-bezier(.22,.8,.24,1), opacity .45s, filter .45s; }
+.amb .amb-fc[data-out] { pointer-events: none; }
